@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
 import Button from '../common/Button';
+import PermissionGate from '../auth/PermissionGate';
 import { reverseGeocode } from '../../services/geocodingService';
 import {
   getTrackByName,
@@ -258,14 +259,16 @@ export default function VehicleInfoPanel({
                     Saved in DB
                   </span>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={handleMarkTrackComplete}
-                    className="text-[10px] font-mono text-[#8be0b3] hover:text-white bg-[#142921] hover:bg-[#1a3830] border border-[#20493b] px-2 py-0.5 rounded transition-colors cursor-pointer flex items-center gap-1"
-                  >
-                    <Check className="w-2.5 h-2.5" />
-                    <span>Complete Track</span>
-                  </button>
+                  <PermissionGate permission="trips.update_status">
+                    <button
+                      type="button"
+                      onClick={handleMarkTrackComplete}
+                      className="text-[10px] font-mono text-[#8be0b3] hover:text-white bg-[#142921] hover:bg-[#1a3830] border border-[#20493b] px-2 py-0.5 rounded transition-colors cursor-pointer flex items-center gap-1"
+                    >
+                      <Check className="w-2.5 h-2.5" />
+                      <span>Complete Track</span>
+                    </button>
+                  </PermissionGate>
                 )}
               </div>
             )}

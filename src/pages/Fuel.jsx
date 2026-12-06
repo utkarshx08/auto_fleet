@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import Button from '../components/common/Button';
+import PermissionGate from '../components/auth/PermissionGate';
 import FuelKPIGrid from '../components/fuel/FuelKPIGrid';
 import FuelHistoryTable from '../components/fuel/FuelHistoryTable';
 import FuelAnalyticsCharts from '../components/fuel/FuelAnalyticsCharts';
@@ -151,20 +152,24 @@ export default function Fuel({
 
         {/* Header Action Buttons */}
         <div className="flex items-center gap-2.5 max-md:w-full">
-          <Button variant="quiet" size="sm" onClick={handleExportCSV} icon={Download}>
-            Export ledger
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              setEditingRecord(null);
-              setIsPurchaseModalOpen(true);
-            }}
-            icon={Plus}
-          >
-            Add fuel purchase
-          </Button>
+          <PermissionGate permission="reports.export">
+            <Button variant="quiet" size="sm" onClick={handleExportCSV} icon={Download}>
+              Export ledger
+            </Button>
+          </PermissionGate>
+          <PermissionGate permission="fuel.create">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setEditingRecord(null);
+                setIsPurchaseModalOpen(true);
+              }}
+              icon={Plus}
+            >
+              Add fuel purchase
+            </Button>
+          </PermissionGate>
         </div>
       </div>
 

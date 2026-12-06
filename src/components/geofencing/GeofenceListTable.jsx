@@ -14,6 +14,8 @@ import {
   ArrowUpDown
 } from 'lucide-react';
 import { GEOFENCE_ZONE_TYPES } from '../../data/geofenceMockData';
+import PermissionGate from '../auth/PermissionGate';
+import { usePermission } from '../../hooks/usePermission';
 
 export default function GeofenceListTable({
   geofences = [],
@@ -23,6 +25,7 @@ export default function GeofenceListTable({
   onFocusGeofence
 }) {
   const [searchTerm, setSearchTerm] = useState('');
+  const canManageGeofence = usePermission('geofencing.manage');
   const [selectedType, setSelectedType] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -200,8 +203,9 @@ export default function GeofenceListTable({
                   <td className="py-3 px-3 text-center" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
-                      onClick={() => onToggleStatus(zone.id)}
-                      className="inline-flex items-center gap-1 font-mono text-xs cursor-pointer hover:opacity-80 transition-opacity"
+                      disabled={!canManageGeofence}
+                      onClick={() => canManageGeofence && onToggleStatus(zone.id)}
+                      className={`inline-flex items-center gap-1 font-mono text-xs transition-opacity ${canManageGeofence ? 'cursor-pointer hover:opacity-80' : 'cursor-default opacity-80'}`}
                     >
                       {zone.isActive ? (
                         <span className="text-[#8be0b3] flex items-center gap-1">
@@ -228,22 +232,24 @@ export default function GeofenceListTable({
                       >
                         <Crosshair className="w-3.5 h-3.5" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onEditGeofence(zone)}
-                        className="p-1.5 text-[#8b8d98] hover:text-white rounded hover:bg-[#252730] transition-colors"
-                        title="Edit Zone Parameters"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteGeofence(zone.id)}
-                        className="p-1.5 text-[#8b8d98] hover:text-[#ef4444] rounded hover:bg-[#252730] transition-colors"
-                        title="Delete Zone"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <PermissionGate permission="geofencing.manage">
+                        <button
+                          type="button"
+                          onClick={() => onEditGeofence(zone)}
+                          className="p-1.5 text-[#8b8d98] hover:text-white rounded hover:bg-[#252730] transition-colors"
+                          title="Edit Zone Parameters"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteGeofence(zone.id)}
+                          className="p-1.5 text-[#8b8d98] hover:text-[#ef4444] rounded hover:bg-[#252730] transition-colors"
+                          title="Delete Zone"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </PermissionGate>
                     </div>
                   </td>
                 </tr>

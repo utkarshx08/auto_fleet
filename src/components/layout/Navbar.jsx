@@ -13,7 +13,7 @@ export default function Navbar({
 }) {
   const navigate = useNavigate();
   const { isOnline } = useNetworkStatus();
-  const { profile, logout } = useAuth();
+  const { profile, logout, hasPermission } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -171,17 +171,19 @@ export default function Navbar({
                 <span>My Profile</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setDropdownOpen(false);
-                  navigate('/settings');
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-[#20222a] text-[#ddd] hover:text-[#fff] transition-colors cursor-pointer"
-              >
-                <Settings className="w-3.5 h-3.5 text-[#8be0b3]" />
-                <span>Account Settings</span>
-              </button>
+              {hasPermission('settings.manage') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDropdownOpen(false);
+                    navigate('/settings');
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-[#20222a] text-[#ddd] hover:text-[#fff] transition-colors cursor-pointer"
+                >
+                  <Settings className="w-3.5 h-3.5 text-[#8be0b3]" />
+                  <span>Account Settings</span>
+                </button>
+              )}
 
               <div className="h-px bg-[#252730] my-1" />
 

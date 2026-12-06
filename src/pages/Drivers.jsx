@@ -2,6 +2,8 @@ import React, { useState, useMemo } from 'react';
 import SearchBar from '../components/common/SearchBar';
 import Button from '../components/common/Button';
 import AddDriverModal from '../components/drivers/AddDriverModal';
+import PermissionGate from '../components/auth/PermissionGate';
+import { usePermission } from '../hooks/usePermission';
 import {
   Users,
   Plus,
@@ -25,6 +27,7 @@ export default function Drivers({
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [isAddDriverOpen, setIsAddDriverOpen] = useState(false);
+  const canEditDrivers = usePermission('drivers.edit');
 
   const handleAddNewDriver = (newDriver) => {
     setDrivers((prev) => [newDriver, ...prev]);
@@ -74,9 +77,11 @@ export default function Drivers({
             Monitor operator credentials, duty status, safety compliance, and assignments.
           </p>
         </div>
-        <Button variant="primary" onClick={() => setIsAddDriverOpen(true)} icon={Plus}>
-          Add driver
-        </Button>
+        <PermissionGate permission="drivers.create">
+          <Button variant="primary" onClick={() => setIsAddDriverOpen(true)} icon={Plus}>
+            Add driver
+          </Button>
+        </PermissionGate>
       </div>
 
       {/* Summary Stat Cards */}
@@ -161,9 +166,10 @@ export default function Drivers({
 
                   <button
                     type="button"
-                    onClick={() => handleToggleDuty(driver.id)}
-                    title="Click to toggle duty status"
-                    className={`font-mono text-[9px] px-2 py-0.5 rounded-full border transition-colors cursor-pointer ${
+                    disabled={!canEditDrivers}
+                    onClick={() => canEditDrivers && handleToggleDuty(driver.id)}
+                    title={canEditDrivers ? 'Click to toggle duty status' : driver.status}
+                    className={`font-mono text-[9px] px-2 py-0.5 rounded-full border transition-colors ${canEditDrivers ? 'cursor-pointer' : 'cursor-default'} ${
                       driver.status === 'On Duty'
                         ? 'bg-[#1c302a] text-[#83d7a9] border-[#2c493d] hover:bg-[#254238]'
                         : driver.status === 'Available'
@@ -208,13 +214,15 @@ export default function Drivers({
 
               <div className="mt-4 pt-3 border-t border-[#252730] flex items-center justify-between">
                 <span className="text-[9px] text-[#747783] font-mono">{driver.phone}</span>
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  onClick={() => handleToggleDuty(driver.id)}
-                >
-                  {driver.status === 'On Duty' ? 'Set Off Duty' : 'Set On Duty'}
-                </Button>
+                <PermissionGate permission="drivers.edit">
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    onClick={() => handleToggleDuty(driver.id)}
+                  >
+                    {driver.status === 'On Duty' ? 'Set Off Duty' : 'Set On Duty'}
+                  </Button>
+                </PermissionGate>
               </div>
             </div>
           );

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Button from '../components/common/Button';
 import SearchBar from '../components/common/SearchBar';
 import CreateRouteModal from '../components/routes/CreateRouteModal';
+import PermissionGate from '../components/auth/PermissionGate';
 import {
   Route as RouteIcon,
   MapPin,
@@ -147,9 +148,11 @@ export default function RoutesPage({ onShowToast }) {
             Active delivery corridors, waypoint sequencing, and dispatch scheduling.
           </p>
         </div>
-        <Button variant="primary" onClick={() => setIsCreateOpen(true)} icon={Plus}>
-          Create route
-        </Button>
+        <PermissionGate permission="trips.create">
+          <Button variant="primary" onClick={() => setIsCreateOpen(true)} icon={Plus}>
+            Create route
+          </Button>
+        </PermissionGate>
       </div>
 
       {/* Filter and Search Bar */}
@@ -217,14 +220,16 @@ export default function RoutesPage({ onShowToast }) {
                       </span>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteRoute(rt.id)}
-                      className="p-1 rounded text-[#747783] hover:text-red-400 hover:bg-[#20222a] transition-colors"
-                      title="Delete route"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <PermissionGate permission="trips.delete">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRoute(rt.id)}
+                        className="p-1 rounded text-[#747783] hover:text-red-400 hover:bg-[#20222a] transition-colors"
+                        title="Delete route"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </PermissionGate>
                   </div>
                 </div>
 
@@ -264,45 +269,28 @@ export default function RoutesPage({ onShowToast }) {
                   <span className="font-mono text-[8px] text-[#747783] uppercase block">Assigned Unit</span>
                   <span className="font-mono text-[#d1d1da]">{rt.assignedVehicle} · {rt.assignedDriver}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  {rt.status === 'Completed' ? (
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        variant="quiet"
-                        size="sm"
-                        disabled
-                        className="opacity-60 cursor-not-allowed bg-[#142921] text-[#70cbb7] border border-[#20493b]"
-                      >
-                        <Check className="w-3 h-3 mr-1 text-[#34d399]" /> Completed
-                      </Button>
-                      <button
-                        type="button"
-                        onClick={() => handleResetTrack(rt.id)}
-                        className="text-[9px] font-mono text-[#858894] hover:text-[#c4b3ff] underline transition-colors cursor-pointer"
-                        title="Reset track to In Progress"
-                      >
-                        Reopen
-                      </button>
-                    </div>
-                  ) : rt.status === 'In Progress' ? (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => handleMarkCompleted(rt.id)}
-                      icon={CheckCircle2}
-                    >
-                      Mark as Completed
-                    </Button>
-                  ) : (
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={() => handleStartTrack(rt.id)}
-                        icon={Play}
-                      >
-                        Dispatch
-                      </Button>
+                <PermissionGate permission="trips.update_status">
+                  <div className="flex items-center gap-2">
+                    {rt.status === 'Completed' ? (
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="quiet"
+                          size="sm"
+                          disabled
+                          className="opacity-60 cursor-not-allowed bg-[#142921] text-[#70cbb7] border border-[#20493b]"
+                        >
+                          <Check className="w-3 h-3 mr-1 text-[#34d399]" /> Completed
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => handleResetTrack(rt.id)}
+                          className="text-[9px] font-mono text-[#858894] hover:text-[#c4b3ff] underline transition-colors cursor-pointer"
+                          title="Reset track to In Progress"
+                        >
+                          Reopen
+                        </button>
+                      </div>
+                    ) : rt.status === 'In Progress' ? (
                       <Button
                         variant="primary"
                         size="sm"
@@ -311,9 +299,28 @@ export default function RoutesPage({ onShowToast }) {
                       >
                         Mark as Completed
                       </Button>
-                    </div>
-                  )}
-                </div>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="default"
+                          size="sm"
+                          onClick={() => handleStartTrack(rt.id)}
+                          icon={Play}
+                        >
+                          Dispatch
+                        </Button>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => handleMarkCompleted(rt.id)}
+                          icon={CheckCircle2}
+                        >
+                          Mark as Completed
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </PermissionGate>
               </div>
             </div>
           ))}

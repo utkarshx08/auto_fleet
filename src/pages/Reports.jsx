@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Button from '../components/common/Button';
+import PermissionGate from '../components/auth/PermissionGate';
 import {
   FileText,
   Download,
@@ -57,9 +58,11 @@ export default function Reports({
             Generate and export consolidated operational metrics, fuel efficiency, and compliance audits.
           </p>
         </div>
-        <Button variant="primary" onClick={onExportCSV} icon={Download}>
-          Export full report (CSV)
-        </Button>
+        <PermissionGate permission="reports.export">
+          <Button variant="primary" onClick={onExportCSV} icon={Download}>
+            Export full report (CSV)
+          </Button>
+        </PermissionGate>
       </div>
 
       {/* KPI Stats */}

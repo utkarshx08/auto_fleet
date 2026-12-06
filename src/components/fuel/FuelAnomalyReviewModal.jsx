@@ -1,6 +1,7 @@
 import React from 'react';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
+import PermissionGate from '../auth/PermissionGate';
 import { ShieldAlert, CheckCircle2, Edit2, Trash2, AlertTriangle } from 'lucide-react';
 
 export default function FuelAnomalyReviewModal({
@@ -66,27 +67,29 @@ export default function FuelAnomalyReviewModal({
                   <span>Qty: {rec.quantity}L @ {Number(rec.odometerReading || 0).toLocaleString()} km</span>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#22242e]">
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    onClick={() => {
-                      onClose();
-                      onEditRecord(rec);
-                    }}
-                    icon={Edit2}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => onClearAnomaly(rec.id)}
-                    icon={CheckCircle2}
-                  >
-                    Verify & Clear Flag
-                  </Button>
-                </div>
+                <PermissionGate permission="fuel.edit">
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#22242e]">
+                    <Button
+                      variant="quiet"
+                      size="sm"
+                      onClick={() => {
+                        onClose();
+                        onEditRecord(rec);
+                      }}
+                      icon={Edit2}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => onClearAnomaly(rec.id)}
+                      icon={CheckCircle2}
+                    >
+                      Verify & Clear Flag
+                    </Button>
+                  </div>
+                </PermissionGate>
               </div>
             ))
           )}

@@ -10,6 +10,7 @@ import OverspeedAlertsModal from '../components/tracking/OverspeedAlertsModal';
 import GpsIngestionTesterModal from '../components/tracking/GpsIngestionTesterModal';
 import MobileGpsBroadcasterModal from '../components/tracking/MobileGpsBroadcasterModal';
 import Button from '../components/common/Button';
+import PermissionGate from '../components/auth/PermissionGate';
 import {
   Radio,
   Play,
@@ -100,25 +101,29 @@ export default function Tracking() {
         {/* Global Controls & Simulator Toggles */}
         <div className="flex items-center gap-2 flex-wrap">
           {/* Phone / Browser Real GPS Transponder */}
-          <Button
-            variant="default"
-            size="sm"
-            onClick={() => setIsMobileBroadcasterOpen(true)}
-            icon={Smartphone}
-            className="text-[#8be0b3] border-[#8be0b3]/30 hover:border-[#8be0b3]"
-          >
-            Phone GPS Transponder
-          </Button>
+          <PermissionGate permission="trips.update_status">
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => setIsMobileBroadcasterOpen(true)}
+              icon={Smartphone}
+              className="text-[#8be0b3] border-[#8be0b3]/30 hover:border-[#8be0b3]"
+            >
+              Phone GPS Transponder
+            </Button>
+          </PermissionGate>
 
           {/* Ingestion API Gateway Tester */}
-          <Button
-            variant="quiet"
-            size="sm"
-            onClick={() => setIsIngestionTesterOpen(true)}
-            icon={Radio}
-          >
-            Ingestion API (POST)
-          </Button>
+          <PermissionGate permission="settings.manage">
+            <Button
+              variant="quiet"
+              size="sm"
+              onClick={() => setIsIngestionTesterOpen(true)}
+              icon={Radio}
+            >
+              Ingestion API (POST)
+            </Button>
+          </PermissionGate>
 
           {/* Pause / Resume Live Simulation Button */}
           <button
@@ -139,14 +144,16 @@ export default function Tracking() {
           </button>
 
           {/* Speed Limit Config Button */}
-          <button
-            type="button"
-            onClick={() => setShowConfig(!showConfig)}
-            className="p-1.5 text-[#858894] hover:text-[#f0f0f4] bg-[#20222a] border border-[#30333d] rounded-[7px] transition-colors"
-            title="Configure speed thresholds"
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-          </button>
+          <PermissionGate permission="settings.manage">
+            <button
+              type="button"
+              onClick={() => setShowConfig(!showConfig)}
+              className="p-1.5 text-[#858894] hover:text-[#f0f0f4] bg-[#20222a] border border-[#30333d] rounded-[7px] transition-colors"
+              title="Configure speed thresholds"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+            </button>
+          </PermissionGate>
         </div>
       </div>
 

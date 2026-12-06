@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import SearchBar from '../common/SearchBar';
 import Button from '../common/Button';
+import PermissionGate from '../auth/PermissionGate';
 import {
   Wrench,
   CheckCircle2,
@@ -242,30 +243,34 @@ export default function MaintenanceScheduleTable({
                   {/* Actions */}
                   <td className="py-3 px-3 text-right">
                     <div className="flex items-center justify-end gap-1.5">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => onCompleteSchedule(sch)}
-                        icon={CheckCircle2}
-                      >
-                        Complete
-                      </Button>
-                      <button
-                        type="button"
-                        onClick={() => onEditSchedule(sch)}
-                        className="p-1.5 rounded text-[#858894] hover:text-[#b49aff] hover:bg-[#20222a] transition-colors"
-                        title="Edit schedule"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteSchedule(sch)}
-                        className="p-1.5 rounded text-[#858894] hover:text-red-400 hover:bg-[#20222a] transition-colors"
-                        title="Delete schedule"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <PermissionGate permission="maintenance.edit">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => onCompleteSchedule(sch)}
+                          icon={CheckCircle2}
+                        >
+                          Complete
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => onEditSchedule(sch)}
+                          className="p-1.5 rounded text-[#858894] hover:text-[#b49aff] hover:bg-[#20222a] transition-colors"
+                          title="Edit schedule"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                      </PermissionGate>
+                      <PermissionGate permission="maintenance.delete">
+                        <button
+                          type="button"
+                          onClick={() => onDeleteSchedule(sch)}
+                          className="p-1.5 rounded text-[#858894] hover:text-red-400 hover:bg-[#20222a] transition-colors"
+                          title="Delete schedule"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </PermissionGate>
                     </div>
                   </td>
                 </tr>

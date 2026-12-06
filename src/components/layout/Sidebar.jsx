@@ -21,7 +21,10 @@ import {
   PlusCircle,
   Clock,
   Smartphone,
-  User
+  User,
+  ShieldCheck,
+  UserCog,
+  ScrollText
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -32,7 +35,7 @@ export default function Sidebar({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { profile } = useAuth();
+  const { profile, hasPermission, hasAnyPermission, roleSlug } = useAuth();
 
   const userName = profile?.fullName || 'Suryansh Tyagi';
   const userRole = profile?.role || 'Administrator';
@@ -51,6 +54,7 @@ export default function Sidebar({
       label: 'Overview',
       icon: LayoutGrid,
       kbd: '⌘1',
+      allowed: true
     },
     {
       id: 'vehicles',
@@ -58,24 +62,28 @@ export default function Sidebar({
       label: 'Vehicles',
       icon: Truck,
       count: vehicleCount,
+      allowed: hasPermission('vehicles.view')
     },
     {
       id: 'tracking',
       path: '/tracking',
       label: 'Live tracking',
       icon: Navigation,
+      allowed: hasPermission('gps.view')
     },
     {
       id: 'geofencing',
       path: '/geofencing',
       label: 'Geofencing',
       icon: ShieldAlert,
+      allowed: hasPermission('geofencing.view')
     },
     {
       id: 'analytics',
       path: '/analytics',
       label: 'Analytics',
       icon: TrendingUp,
+      allowed: hasAnyPermission(['finance.view', 'reports.view'])
     },
     {
       id: 'maintenance',
@@ -83,29 +91,32 @@ export default function Sidebar({
       label: 'Maintenance',
       icon: Wrench,
       hasDot: maintenanceAlert,
+      allowed: hasPermission('maintenance.view')
     },
     {
       id: 'drivers',
       path: '/drivers',
       label: 'Drivers',
       icon: Users,
+      allowed: hasPermission('drivers.view')
     },
     {
       id: 'reports',
       path: '/reports',
       label: 'Reports',
       icon: FileText,
+      allowed: hasPermission('reports.view')
     },
-  ];
+  ].filter((item) => item.allowed);
 
   const tripSubLinks = [
-    { id: 'dashboard', label: 'Trip Dashboard', tab: 'dashboard' },
-    { id: 'all', label: 'All Trips', tab: 'all' },
-    { id: 'create', label: 'Create New Trip', tab: 'create' },
-    { id: 'active', label: 'Active Trips', tab: 'active' },
-    { id: 'history', label: 'Trip History', tab: 'history' },
-    { id: 'reports', label: 'Trip Reports', tab: 'reports' }
-  ];
+    { id: 'dashboard', label: 'Trip Dashboard', tab: 'dashboard', allowed: hasPermission('trips.view') },
+    { id: 'all', label: 'All Trips', tab: 'all', allowed: hasPermission('trips.view') },
+    { id: 'create', label: 'Create New Trip', tab: 'create', allowed: hasPermission('trips.create') },
+    { id: 'active', label: 'Active Trips', tab: 'active', allowed: hasPermission('trips.view') },
+    { id: 'history', label: 'Trip History', tab: 'history', allowed: hasPermission('trips.view') },
+    { id: 'reports', label: 'Trip Reports', tab: 'reports', allowed: hasPermission('reports.view') }
+  ].filter((item) => item.allowed);
 
   const managementLinks = [
     {
@@ -113,32 +124,61 @@ export default function Sidebar({
       path: '/driver',
       label: 'Driver portal',
       icon: Smartphone,
+      allowed: roleSlug === 'driver' || hasPermission('trips.assign') || hasPermission('drivers.view')
     },
     {
       id: 'fuel',
       path: '/fuel',
       label: 'Fuel & energy',
       icon: Zap,
+      allowed: hasAnyPermission(['fuel.view', 'fuel.create'])
     },
     {
       id: 'routes',
       path: '/routes',
       label: 'Routes',
       icon: Compass,
+      allowed: hasPermission('gps.view')
     },
     {
       id: 'profile',
       path: '/profile',
       label: 'My Profile',
       icon: User,
+      allowed: true
     },
     {
       id: 'settings',
       path: '/settings',
       label: 'Settings',
       icon: Settings,
+      allowed: hasPermission('settings.manage')
     },
-  ];
+  ].filter((item) => item.allowed);
+
+  const securityLinks = [
+    {
+      id: 'users',
+      path: '/users',
+      label: 'User Management',
+      icon: UserCog,
+      allowed: hasPermission('users.view')
+    },
+    {
+      id: 'rbac',
+      path: '/rbac',
+      label: 'Roles & Permissions',
+      icon: ShieldCheck,
+      allowed: hasPermission('permissions.manage')
+    },
+    {
+      id: 'audit-logs',
+      path: '/audit-logs',
+      label: 'Audit Logs',
+      icon: ScrollText,
+      allowed: hasPermission('audit_logs.view')
+    }
+  ].filter((item) => item.allowed);
 
   const handleNavClick = (path) => {
     navigate(path);
@@ -161,9 +201,11 @@ export default function Sidebar({
 
       {/* Workspace Switcher */}
       <div
-        onClick={() => navigate('/settings')}
+        onClick={() => {
+          if (hasPermission('settings.manage')) navigate('/settings');
+        }}
         className="max-md:hidden flex items-center gap-2.5 bg-[#1c1e25] border border-[#2b2e38] p-2.5 rounded-[9px] text-[11px] text-[#d4d4dc] mb-7 hover:border-[#383c4a] transition-colors cursor-pointer"
-        title="Workspace settings"
+        title={hasPermission('settings.manage') ? 'Workspace settings' : 'Northstar Logistics'}
       >
         <span className="w-[7px] h-[7px] rounded-full bg-[#9b83ed] shadow-[0_0_10px_#9b83ed] shrink-0" />
         <span className="truncate font-medium">Northstar Logistics</span>
@@ -211,6 +253,7 @@ export default function Sidebar({
       </nav>
 
       {/* Section: TRIP MANAGEMENT */}
+      {hasPermission('trips.view') && (
       <div className="mt-6 mb-2">
         <div className="flex items-center justify-between px-2 mb-1.5">
           <p className="max-md:hidden font-mono text-[10px] tracking-[1.2px] text-[#858894] uppercase m-0">
@@ -277,6 +320,7 @@ export default function Sidebar({
           </div>
         )}
       </div>
+      )}
 
       {/* Section: MANAGEMENT */}
       <p className="max-md:hidden font-mono text-[10px] tracking-[1.2px] text-[#858894] px-2 mt-4 mb-2 uppercase">
@@ -304,6 +348,37 @@ export default function Sidebar({
           );
         })}
       </nav>
+
+      {/* Section: SECURITY & RBAC (Admin Only) */}
+      {securityLinks.length > 0 && (
+        <>
+          <p className="max-md:hidden font-mono text-[10px] tracking-[1.2px] text-[#858894] px-2 mt-5 mb-2 uppercase">
+            Security & Admin
+          </p>
+          <nav className="flex flex-col gap-0.5 max-md:mt-4">
+            {securityLinks.map((item) => {
+              const Icon = item.icon;
+              const isActive = currentPath === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNavClick(item.path)}
+                  className={`h-[41px] flex items-center gap-3 px-2.5 max-md:px-0 max-md:justify-center rounded-[7px] text-[12px] transition-all cursor-pointer text-left w-full ${
+                    isActive
+                      ? 'bg-[#24212f] text-[#e9e2ff] shadow-[inset_2px_0_#b69cff] font-medium'
+                      : 'text-[#9b9da8] hover:bg-[#1a1b24] hover:text-[#e9e2ff]'
+                  }`}
+                  title={item.label}
+                >
+                  <Icon className="w-4 h-4 shrink-0 text-[#a7a9b5]" />
+                  <span className="max-md:hidden truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </>
+      )}
 
       {/* Sidebar Bottom: Help Card & User Profile */}
       <div className="mt-auto pt-6 flex flex-col gap-4">

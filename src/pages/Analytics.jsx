@@ -7,6 +7,7 @@ import DistanceMileageSection from '../components/analytics/DistanceMileageSecti
 import VehicleUtilizationSection from '../components/analytics/VehicleUtilizationSection';
 import OperationalExpensesSection from '../components/analytics/OperationalExpensesSection';
 import AnalyticsReportExportModal from '../components/analytics/AnalyticsReportExportModal';
+import PermissionGate from '../components/auth/PermissionGate';
 import Button from '../components/common/Button';
 import { Download, TrendingUp, Sparkles, Filter } from 'lucide-react';
 
@@ -49,13 +50,15 @@ export default function Analytics() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="primary"
-            onClick={() => setIsExportModalOpen(true)}
-            icon={Download}
-          >
-            Export intelligence report
-          </Button>
+          <PermissionGate permission="reports.export">
+            <Button
+              variant="primary"
+              onClick={() => setIsExportModalOpen(true)}
+              icon={Download}
+            >
+              Export intelligence report
+            </Button>
+          </PermissionGate>
         </div>
       </div>
 

@@ -30,6 +30,7 @@ import {
 } from '../services/tripService';
 import { initialDrivers, initialVehicles } from '../data/mockData';
 import storageService from '../services/storageService';
+import { useAuth } from '../context/AuthContext';
 
 const formatTimeSafe = (dateVal) => {
   if (!dateVal) return '--:--';
@@ -38,10 +39,20 @@ const formatTimeSafe = (dateVal) => {
 };
 
 export default function DriverPortal({ onShowToast }) {
-  // Driver selection (defaults to drv-1 Aarav Sharma)
+  const { profile, roleSlug } = useAuth();
+  const isDriverRole = roleSlug === 'driver';
+
+  // Driver selection: locked to authenticated driver when role is Driver
   const [selectedDriverId, setSelectedDriverId] = useState(() => {
+    if (isDriverRole && profile?.driverId) return profile.driverId;
     return storageService.getItem('autrail_active_driver_id', 'drv-1');
   });
+
+  useEffect(() => {
+    if (isDriverRole && profile?.driverId) {
+      setSelectedDriverId(profile.driverId);
+    }
+  }, [isDriverRole, profile?.driverId]);
 
   const [dutyStatus, setDutyStatus] = useState('On Duty');
   const [trips, setTrips] = useState([]);

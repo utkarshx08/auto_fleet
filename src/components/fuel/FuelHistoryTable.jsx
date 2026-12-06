@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import SearchBar from '../common/SearchBar';
 import Button from '../common/Button';
+import PermissionGate from '../auth/PermissionGate';
 import {
   Fuel,
   Download,
@@ -274,22 +275,26 @@ Verification: Verified by Autrail Digital Fuel Ledger.`;
                       >
                         <span className="max-md:hidden">Receipt</span>
                       </Button>
-                      <button
-                        type="button"
-                        onClick={() => onEditRecord(rec)}
-                        className="p-1.5 rounded text-[#858894] hover:text-[#b49aff] hover:bg-[#20222a] transition-colors"
-                        title="Edit record"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteRecord(rec)}
-                        className="p-1.5 rounded text-[#858894] hover:text-red-400 hover:bg-[#20222a] transition-colors"
-                        title="Delete record"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <PermissionGate permission="fuel.edit">
+                        <button
+                          type="button"
+                          onClick={() => onEditRecord(rec)}
+                          className="p-1.5 rounded text-[#858894] hover:text-[#b49aff] hover:bg-[#20222a] transition-colors"
+                          title="Edit record"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                      </PermissionGate>
+                      <PermissionGate permission="fuel.delete">
+                        <button
+                          type="button"
+                          onClick={() => onDeleteRecord(rec)}
+                          className="p-1.5 rounded text-[#858894] hover:text-red-400 hover:bg-[#20222a] transition-colors"
+                          title="Delete record"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </PermissionGate>
                     </div>
                   </td>
                 </tr>

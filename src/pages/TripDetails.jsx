@@ -38,12 +38,18 @@ import {
   TRIP_STATUSES
 } from '../services/tripService';
 import { initialGeofenceAlerts } from '../data/geofenceMockData';
+import PermissionGate from '../components/auth/PermissionGate';
+import { useAuth } from '../context/AuthContext';
+import AccessDenied from './AccessDenied';
+import { auditLogService } from '../services/auditLogService';
 
 export default function TripDetails({
   vehicles = [],
   drivers = [],
   onShowToast
 }) {
+  const { profile, getPermissionScope } = useAuth();
+  const tripScope = getPermissionScope('trips.view');
   const { tripId } = useParams();
   const navigate = useNavigate();
 
@@ -108,6 +114,27 @@ export default function TripDetails({
         </Button>
       </div>
     );
+  }
+
+  // Record-level ownership check for assigned-only roles (e.g., Driver)
+  if (tripScope === 'assigned') {
+    const driverKey = profile?.driverId || 'drv-4';
+    const driverName = (profile?.fullName || '').toLowerCase();
+    const isOwner =
+      trip.assignedDriverId === driverKey ||
+      (driverName && (trip.assignedDriverId || '').toLowerCase() === driverName);
+    if (!isOwner) {
+      auditLogService.record({
+        actorId: profile?.id,
+        actorEmail: profile?.email,
+        action: 'IDOR_TRIP_UI_BLOCKED',
+        entityType: 'trip',
+        entityId: trip.id,
+        details: { assignedDriverId: trip.assignedDriverId, actorDriverId: driverKey },
+        status: 'DENIED'
+      });
+      return <AccessDenied requiredPermission="trips.view (assigned driver only)" />;
+    }
   }
 
   const { totalExpense, costPerKm, breakdown } = calculateTripExpenses(trip);
@@ -196,24 +223,28 @@ export default function TripDetails({
             Completion Manifest
           </Button>
 
-          {trip.status !== 'Completed' && trip.status !== 'Cancelled' && (
+          <PermissionGate permission="trips.edit">
+            {trip.status !== 'Completed' && trip.status !== 'Cancelled' && (
+              <Button
+                variant="quiet"
+                onClick={() => setIsEditModalOpen(true)}
+                icon={Edit2}
+              >
+                Edit Manifest
+              </Button>
+            )}
+          </PermissionGate>
+
+          <PermissionGate permission="trips.delete">
             <Button
               variant="quiet"
-              onClick={() => setIsEditModalOpen(true)}
-              icon={Edit2}
+              onClick={handleDelete}
+              icon={Trash2}
+              className="text-[#f87171] hover:text-[#fca5a5]"
             >
-              Edit Manifest
+              Delete Trip
             </Button>
-          )}
-
-          <Button
-            variant="quiet"
-            onClick={handleDelete}
-            icon={Trash2}
-            className="text-[#f87171] hover:text-[#fca5a5]"
-          >
-            Delete Trip
-          </Button>
+          </PermissionGate>
         </div>
       </div>
 

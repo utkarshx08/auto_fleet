@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import Button from '../components/common/Button';
+import PermissionGate from '../components/auth/PermissionGate';
 import MaintenanceKPIGrid from '../components/maintenance/MaintenanceKPIGrid';
 import MaintenanceScheduleTable from '../components/maintenance/MaintenanceScheduleTable';
 import MaintenanceHistoryTable from '../components/maintenance/MaintenanceHistoryTable';
@@ -197,17 +198,19 @@ export default function Maintenance({
           <Button variant="quiet" size="sm" onClick={handleExportCSV} icon={Download}>
             Export log
           </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              setEditingSchedule(null);
-              setIsScheduleModalOpen(true);
-            }}
-            icon={Plus}
-          >
-            New schedule
-          </Button>
+          <PermissionGate permission="maintenance.create">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setEditingSchedule(null);
+                setIsScheduleModalOpen(true);
+              }}
+              icon={Plus}
+            >
+              New schedule
+            </Button>
+          </PermissionGate>
         </div>
       </div>
 
@@ -302,25 +305,27 @@ export default function Maintenance({
 
                       <div className="flex items-center justify-between mt-4 pt-2.5 border-t border-[#1e2029]">
                         <span className="font-mono text-[9px] text-[#b49aff]">{alert.vehicleId || alert.vehicle}</span>
-                        <div className="flex items-center gap-1.5">
-                          {matchingSchedule && (
+                        <PermissionGate permission="maintenance.edit">
+                          <div className="flex items-center gap-1.5">
+                            {matchingSchedule && (
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                onClick={() => handleOpenComplete(matchingSchedule)}
+                                icon={CheckCircle2}
+                              >
+                                Complete Bay
+                              </Button>
+                            )}
                             <Button
-                              variant="primary"
+                              variant="text"
                               size="sm"
-                              onClick={() => handleOpenComplete(matchingSchedule)}
-                              icon={CheckCircle2}
+                              onClick={() => onResolveAlert && onResolveAlert(alert)}
                             >
-                              Complete Bay
+                              Dismiss
                             </Button>
-                          )}
-                          <Button
-                            variant="text"
-                            size="sm"
-                            onClick={() => onResolveAlert && onResolveAlert(alert)}
-                          >
-                            Dismiss
-                          </Button>
-                        </div>
+                          </div>
+                        </PermissionGate>
                       </div>
                     </div>
                   );

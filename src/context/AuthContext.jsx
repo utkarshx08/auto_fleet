@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { authService } from '../services/authService';
 import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
+import { rbacService } from '../services/rbacService';
+import { normalizeRoleSlug } from '../services/rbacConfig';
 
 const AuthContext = createContext(null);
 
@@ -130,11 +132,67 @@ export function AuthProvider({ children }) {
   }, []);
 
   const clearError = useCallback(() => setError(null), []);
+  const [rbacVersion, setRbacVersion] = useState(0);
+
+  const refreshPermissions = useCallback(() => {
+    setRbacVersion((v) => v + 1);
+    if (profile?.id) {
+      authService.fetchUserProfile(profile.id, profile.email).then((latest) => {
+        if (latest) {
+          if (latest.isActive === false) {
+            logout();
+          } else {
+            setProfile(latest);
+          }
+        }
+      }).catch(() => {});
+    }
+  }, [profile?.id, profile?.email, logout]);
+
+  useEffect(() => {
+    const onRbacUpdated = () => setRbacVersion((v) => v + 1);
+    window.addEventListener('autrail_rbac_updated', onRbacUpdated);
+    window.addEventListener('storage', onRbacUpdated);
+    return () => {
+      window.removeEventListener('autrail_rbac_updated', onRbacUpdated);
+      window.removeEventListener('storage', onRbacUpdated);
+    };
+  }, []);
+
+  const roleSlug = useMemo(() => {
+    return profile ? normalizeRoleSlug(profile.roleSlug || profile.role) : null;
+  }, [profile]);
+
+  const permissions = useMemo(() => {
+    if (!user || !profile) return {};
+    return rbacService.resolvePermissionsForProfile(profile);
+  }, [user, profile, rbacVersion]);
+
+  const hasPermission = useCallback(
+    (code) => rbacService.hasPermission(permissions, code),
+    [permissions]
+  );
+
+  const hasAnyPermission = useCallback(
+    (codes = []) => Array.isArray(codes) && codes.some((c) => rbacService.hasPermission(permissions, c)),
+    [permissions]
+  );
+
+  const getPermissionScope = useCallback(
+    (code) => rbacService.getPermissionScope(permissions, code),
+    [permissions]
+  );
 
   const value = {
     user,
     profile,
-    isAuthenticated: Boolean(user && profile),
+    roleSlug,
+    permissions,
+    hasPermission,
+    hasAnyPermission,
+    getPermissionScope,
+    refreshPermissions,
+    isAuthenticated: Boolean(user && profile && profile.isActive !== false),
     isLoading,
     error,
     login,

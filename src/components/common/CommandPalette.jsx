@@ -15,8 +15,12 @@ import {
   Download,
   X,
   CornerDownLeft,
-  Navigation
+  Navigation,
+  ShieldCheck,
+  UserCog,
+  ScrollText
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 export default function CommandPalette({
   isOpen,
@@ -27,6 +31,7 @@ export default function CommandPalette({
   onExportReport
 }) {
   const navigate = useNavigate();
+  const { hasPermission, hasAnyPermission, roleSlug } = useAuth();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef(null);
@@ -61,18 +66,21 @@ export default function CommandPalette({
   }, [isOpen]);
 
   const defaultRoutes = [
-    { id: 'p-overview', title: 'Fleet Overview Dashboard', category: 'Navigation', icon: BarChart2, path: '/overview' },
-    { id: 'p-vehicles', title: 'Vehicles Directory', category: 'Navigation', icon: Truck, path: '/vehicles' },
-    { id: 'p-tracking', title: 'Live GPS Fleet Tracking', category: 'Navigation', icon: MapPin, path: '/tracking' },
-    { id: 'p-trips', title: 'Trip & Dispatch Operations', category: 'Navigation', icon: Route, path: '/trips' },
-    { id: 'p-driver', title: 'Driver Mobile Portal', category: 'Navigation', icon: UserCheck, path: '/driver' },
-    { id: 'p-maintenance', title: 'Maintenance & Service Logs', category: 'Navigation', icon: Wrench, path: '/maintenance' },
-    { id: 'p-fuel', title: 'Fuel & Energy Management', category: 'Navigation', icon: Fuel, path: '/fuel' },
-    { id: 'p-geofencing', title: 'Geofencing Zones & Alerts', category: 'Navigation', icon: Navigation, path: '/geofencing' },
-    { id: 'p-analytics', title: 'Fleet Analytics & Telematics', category: 'Navigation', icon: BarChart2, path: '/analytics' },
-    { id: 'p-reports', title: 'Audit & Compliance Reports', category: 'Navigation', icon: FileText, path: '/reports' },
-    { id: 'p-settings', title: 'System Settings', category: 'Navigation', icon: Settings, path: '/settings' }
-  ];
+    { id: 'p-overview', title: 'Fleet Overview Dashboard', category: 'Navigation', icon: BarChart2, path: '/overview', allowed: true },
+    { id: 'p-vehicles', title: 'Vehicles Directory', category: 'Navigation', icon: Truck, path: '/vehicles', allowed: hasPermission('vehicles.view') },
+    { id: 'p-tracking', title: 'Live GPS Fleet Tracking', category: 'Navigation', icon: MapPin, path: '/tracking', allowed: hasPermission('gps.view') },
+    { id: 'p-trips', title: 'Trip & Dispatch Operations', category: 'Navigation', icon: Route, path: '/trips', allowed: hasPermission('trips.view') },
+    { id: 'p-driver', title: 'Driver Mobile Portal', category: 'Navigation', icon: UserCheck, path: '/driver', allowed: roleSlug === 'driver' || hasAnyPermission(['trips.assign', 'drivers.view']) },
+    { id: 'p-maintenance', title: 'Maintenance & Service Logs', category: 'Navigation', icon: Wrench, path: '/maintenance', allowed: hasPermission('maintenance.view') },
+    { id: 'p-fuel', title: 'Fuel & Energy Management', category: 'Navigation', icon: Fuel, path: '/fuel', allowed: hasAnyPermission(['fuel.view', 'fuel.create']) },
+    { id: 'p-geofencing', title: 'Geofencing Zones & Alerts', category: 'Navigation', icon: Navigation, path: '/geofencing', allowed: hasPermission('geofencing.view') },
+    { id: 'p-analytics', title: 'Fleet Analytics & Telematics', category: 'Navigation', icon: BarChart2, path: '/analytics', allowed: hasAnyPermission(['finance.view', 'reports.view']) },
+    { id: 'p-reports', title: 'Audit & Compliance Reports', category: 'Navigation', icon: FileText, path: '/reports', allowed: hasPermission('reports.view') },
+    { id: 'p-users', title: 'User Management', category: 'Security & Admin', icon: UserCog, path: '/users', allowed: hasPermission('users.view') },
+    { id: 'p-rbac', title: 'Roles & Permissions', category: 'Security & Admin', icon: ShieldCheck, path: '/rbac', allowed: hasPermission('permissions.manage') },
+    { id: 'p-audit', title: 'Security Audit Logs', category: 'Security & Admin', icon: ScrollText, path: '/audit-logs', allowed: hasPermission('audit_logs.view') },
+    { id: 'p-settings', title: 'System Settings', category: 'Navigation', icon: Settings, path: '/settings', allowed: hasPermission('settings.manage') }
+  ].filter((r) => r.allowed);
 
   const quickActions = [
     {
@@ -80,6 +88,7 @@ export default function CommandPalette({
       title: 'Register New Vehicle',
       category: 'Actions',
       icon: PlusCircle,
+      allowed: hasPermission('vehicles.create'),
       action: () => {
         onClose();
         if (onAddVehicle) onAddVehicle();
@@ -90,29 +99,32 @@ export default function CommandPalette({
       title: 'Export Fleet CSV Report',
       category: 'Actions',
       icon: Download,
+      allowed: hasPermission('reports.export'),
       action: () => {
         onClose();
         if (onExportReport) onExportReport();
       }
     }
-  ];
+  ].filter((a) => a.allowed);
 
-  // Vehicle search items
-  const vehicleItems = vehicles.map((v) => ({
-    id: `v-${v.id}`,
-    title: `${v.plate} - ${v.model || v.type} (${v.driver || 'Unassigned'})`,
-    subtitle: `Status: ${v.status} • Fuel: ${v.fuel}% • Location: ${v.location || 'NYC'}`,
-    category: 'Vehicles',
-    icon: Truck,
-    action: () => {
-      onClose();
-      if (onSelectVehicle) {
-        onSelectVehicle(v);
-      } else {
-        navigate('/vehicles');
-      }
-    }
-  }));
+  // Vehicle search items (only if user has vehicles.view)
+  const vehicleItems = hasPermission('vehicles.view')
+    ? vehicles.map((v) => ({
+        id: `v-${v.id}`,
+        title: `${v.plate} - ${v.model || v.type} (${v.driver || 'Unassigned'})`,
+        subtitle: `Status: ${v.status} • Fuel: ${v.fuel}% • Location: ${v.location || 'NYC'}`,
+        category: 'Vehicles',
+        icon: Truck,
+        action: () => {
+          onClose();
+          if (onSelectVehicle) {
+            onSelectVehicle(v);
+          } else {
+            navigate('/vehicles');
+          }
+        }
+      }))
+    : [];
 
   const allItems = [...quickActions, ...defaultRoutes, ...vehicleItems];
 

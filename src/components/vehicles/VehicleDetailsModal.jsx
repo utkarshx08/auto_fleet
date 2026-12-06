@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Modal from '../common/Modal';
 import StatusBadge from '../common/StatusBadge';
 import Button from '../common/Button';
+import PermissionGate from '../auth/PermissionGate';
 import {
   Truck,
   User,
@@ -441,30 +442,34 @@ export default function VehicleDetailsModal({
 
         {/* Footer Actions */}
         <div className="flex items-center justify-between pt-3 border-t border-[#252730]">
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={() => {
-              onClose();
-              if (onDelete) onDelete(vehicle);
-            }}
-            icon={Trash2}
-          >
-            Decommission
-          </Button>
-
-          <div className="flex items-center gap-2">
+          <PermissionGate permission="vehicles.delete">
             <Button
-              variant="default"
+              variant="danger"
               size="sm"
               onClick={() => {
                 onClose();
-                if (onEdit) onEdit(vehicle);
+                if (onDelete) onDelete(vehicle);
               }}
-              icon={Edit2}
+              icon={Trash2}
             >
-              Edit parameters
+              Decommission
             </Button>
+          </PermissionGate>
+
+          <div className="flex items-center gap-2 ml-auto">
+            <PermissionGate permission="vehicles.edit">
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => {
+                  onClose();
+                  if (onEdit) onEdit(vehicle);
+                }}
+                icon={Edit2}
+              >
+                Edit parameters
+              </Button>
+            </PermissionGate>
             <Button variant="primary" size="sm" onClick={onClose}>
               Done
             </Button>

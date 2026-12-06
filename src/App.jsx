@@ -21,6 +21,9 @@ const Settings = lazy(() => import('./pages/Settings'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const Profile = lazy(() => import('./pages/Profile'));
+const RoleManagement = lazy(() => import('./pages/RoleManagement'));
+const UserManagement = lazy(() => import('./pages/UserManagement'));
+const AuditLogs = lazy(() => import('./pages/AuditLogs'));
 
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/auth/ProtectedRoute';
@@ -203,113 +206,147 @@ function AppContent() {
                   <Route
                     path="/vehicles"
                     element={
-                      <Vehicles
-                        vehicles={vehicles}
-                        onAddVehicle={() => setIsAddVehicleOpen(true)}
-                        onEditVehicle={(v) => {
-                          setActiveVehicle(v);
-                          setIsEditVehicleOpen(true);
-                        }}
-                        onDeleteVehicle={handleDeleteVehicle}
-                        onViewDetails={(v) => {
-                          setActiveVehicle(v);
-                          setIsVehicleDetailsOpen(true);
-                        }}
-                      />
+                      <ProtectedRoute requiredPermission="vehicles.view">
+                        <Vehicles
+                          vehicles={vehicles}
+                          onAddVehicle={() => setIsAddVehicleOpen(true)}
+                          onEditVehicle={(v) => {
+                            setActiveVehicle(v);
+                            setIsEditVehicleOpen(true);
+                          }}
+                          onDeleteVehicle={handleDeleteVehicle}
+                          onViewDetails={(v) => {
+                            setActiveVehicle(v);
+                            setIsVehicleDetailsOpen(true);
+                          }}
+                        />
+                      </ProtectedRoute>
                     }
                   />
                   <Route
                     path="/tracking"
                     element={
-                      <Tracking
-                        vehicles={vehicles}
-                        onSelectVehicle={(v) => {
-                          setActiveVehicle(v);
-                          showToast(`Tracking transponder locked: ${v.plate}`, 'info');
-                        }}
-                      />
+                      <ProtectedRoute requiredPermission="gps.view">
+                        <Tracking
+                          vehicles={vehicles}
+                          onSelectVehicle={(v) => {
+                            setActiveVehicle(v);
+                            showToast(`Tracking transponder locked: ${v.plate}`, 'info');
+                          }}
+                        />
+                      </ProtectedRoute>
                     }
                   />
                   <Route
                     path="/geofencing"
                     element={
-                      <Geofencing
-                        onShowToast={showToast}
-                      />
+                      <ProtectedRoute requiredPermission="geofencing.view">
+                        <Geofencing
+                          onShowToast={showToast}
+                        />
+                      </ProtectedRoute>
                     }
                   />
-                  <Route path="/analytics" element={<Analytics />} />
+                  <Route
+                    path="/analytics"
+                    element={
+                      <ProtectedRoute requiredAnyPermission={['finance.view', 'reports.view']}>
+                        <Analytics />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route
                     path="/maintenance"
                     element={
-                      <Maintenance
-                        vehicles={vehicles}
-                        alerts={alerts}
-                        onScheduleService={(record) => {
-                          showToast(`Service order closed for ${record.vehicleId} ($${record.serviceCost}).`, 'success');
-                        }}
-                        onResolveAlert={handleResolveAlert}
-                      />
+                      <ProtectedRoute requiredPermission="maintenance.view">
+                        <Maintenance
+                          vehicles={vehicles}
+                          alerts={alerts}
+                          onScheduleService={(record) => {
+                            showToast(`Service order closed for ${record.vehicleId} ($${record.serviceCost}).`, 'success');
+                          }}
+                          onResolveAlert={handleResolveAlert}
+                        />
+                      </ProtectedRoute>
                     }
                   />
                   <Route
                     path="/drivers"
                     element={
-                      <Drivers
-                        onAddDriver={() => showToast('Driver onboarding modal ready.', 'info')}
-                        onViewDriver={(d) => showToast(`Managing operator file for ${d.name}.`, 'info')}
-                        onAssignVehicle={(d) => showToast(`Reassigned vehicle for ${d.name}.`, 'info')}
-                      />
+                      <ProtectedRoute requiredPermission="drivers.view">
+                        <Drivers
+                          onAddDriver={() => showToast('Driver onboarding modal ready.', 'info')}
+                          onViewDriver={(d) => showToast(`Managing operator file for ${d.name}.`, 'info')}
+                          onAssignVehicle={(d) => showToast(`Reassigned vehicle for ${d.name}.`, 'info')}
+                        />
+                      </ProtectedRoute>
                     }
                   />
                   <Route
                     path="/reports"
                     element={
-                      <Reports
-                        vehicles={vehicles}
-                        onExportCSV={handleExportReport}
-                      />
+                      <ProtectedRoute requiredPermission="reports.view">
+                        <Reports
+                          vehicles={vehicles}
+                          onExportCSV={handleExportReport}
+                        />
+                      </ProtectedRoute>
                     }
                   />
-                  <Route path="/routes" element={<RoutesPage onShowToast={showToast} />} />
+                  <Route
+                    path="/routes"
+                    element={
+                      <ProtectedRoute requiredPermission="gps.view">
+                        <RoutesPage onShowToast={showToast} />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route
                     path="/trips"
                     element={
-                      <Trips
-                        vehicles={vehicles}
-                        drivers={initialDrivers}
-                        onShowToast={showToast}
-                      />
+                      <ProtectedRoute requiredPermission="trips.view">
+                        <Trips
+                          vehicles={vehicles}
+                          drivers={initialDrivers}
+                          onShowToast={showToast}
+                        />
+                      </ProtectedRoute>
                     }
                   />
                   <Route
                     path="/trips/:tripId"
                     element={
-                      <TripDetails
-                        vehicles={vehicles}
-                        drivers={initialDrivers}
-                        onShowToast={showToast}
-                      />
+                      <ProtectedRoute requiredPermission="trips.view">
+                        <TripDetails
+                          vehicles={vehicles}
+                          drivers={initialDrivers}
+                          onShowToast={showToast}
+                        />
+                      </ProtectedRoute>
                     }
                   />
                   <Route
                     path="/driver"
                     element={
-                      <DriverPortal
-                        onShowToast={showToast}
-                      />
+                      <ProtectedRoute requiredAnyPermission={['trips.update_status', 'drivers.view']}>
+                        <DriverPortal
+                          onShowToast={showToast}
+                        />
+                      </ProtectedRoute>
                     }
                   />
                   <Route
                     path="/fuel"
                     element={
-                      <Fuel
-                        vehicles={vehicles}
-                        drivers={initialDrivers}
-                        onAddFuelExpense={(rec) => {
-                          showToast(`Fuel purchase logged for ${rec.vehicleId} ($${rec.totalAmount}).`, 'success');
-                        }}
-                      />
+                      <ProtectedRoute requiredAnyPermission={['fuel.view', 'fuel.create']}>
+                        <Fuel
+                          vehicles={vehicles}
+                          drivers={initialDrivers}
+                          onAddFuelExpense={(rec) => {
+                            showToast(`Fuel purchase logged for ${rec.vehicleId} ($${rec.totalAmount}).`, 'success');
+                          }}
+                        />
+                      </ProtectedRoute>
                     }
                   />
                   <Route
@@ -319,9 +356,35 @@ function AppContent() {
                   <Route
                     path="/settings"
                     element={
-                      <Settings
-                        onSaveSettings={() => showToast('System preferences updated.', 'success')}
-                      />
+                      <ProtectedRoute requiredPermission="settings.manage">
+                        <Settings
+                          onSaveSettings={() => showToast('System preferences updated.', 'success')}
+                        />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/users"
+                    element={
+                      <ProtectedRoute requiredPermission="users.view">
+                        <UserManagement onShowToast={showToast} />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/rbac"
+                    element={
+                      <ProtectedRoute requiredPermission="permissions.manage">
+                        <RoleManagement onShowToast={showToast} />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/audit-logs"
+                    element={
+                      <ProtectedRoute requiredPermission="audit_logs.view">
+                        <AuditLogs />
+                      </ProtectedRoute>
                     }
                   />
                   <Route path="*" element={<Navigate to="/overview" replace />} />

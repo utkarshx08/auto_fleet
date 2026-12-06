@@ -17,6 +17,7 @@ import GeofenceListTable from '../components/geofencing/GeofenceListTable';
 import GeofenceAlertsTable from '../components/geofencing/GeofenceAlertsTable';
 import CreateGeofenceModal from '../components/geofencing/CreateGeofenceModal';
 import useRealtimeTracking from '../hooks/useRealtimeTracking';
+import PermissionGate from '../components/auth/PermissionGate';
 import {
   getGeofenceZones,
   getGeofenceAlerts,
@@ -127,17 +128,19 @@ export default function Geofencing({ onShowToast }) {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              setEditingGeofence(null);
-              setIsModalOpen(true);
-            }}
-            className="px-4 py-2 rounded-lg bg-[#b49aff] hover:bg-[#a384fa] text-[#17131f] text-xs font-bold font-mono transition-all shadow-[0_0_16px_rgba(180,154,255,0.35)] flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            <span>CREATE GEOFENCE</span>
-          </button>
+          <PermissionGate permission="geofencing.manage">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingGeofence(null);
+                setIsModalOpen(true);
+              }}
+              className="px-4 py-2 rounded-lg bg-[#b49aff] hover:bg-[#a384fa] text-[#17131f] text-xs font-bold font-mono transition-all shadow-[0_0_16px_rgba(180,154,255,0.35)] flex items-center gap-2"
+            >
+              <Plus className="w-4 h-4" />
+              <span>CREATE GEOFENCE</span>
+            </button>
+          </PermissionGate>
         </div>
       </div>
 

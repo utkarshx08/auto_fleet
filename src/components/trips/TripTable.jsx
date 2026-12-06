@@ -15,6 +15,7 @@ import {
   DollarSign
 } from 'lucide-react';
 import TripStatusBadge from './TripStatusBadge';
+import PermissionGate from '../auth/PermissionGate';
 import { calculateTripExpenses, canTransitionTripStatus } from '../../services/tripService';
 
 export default function TripTable({
@@ -393,26 +394,30 @@ export default function TripTable({
                             </button>
 
                             {/* Edit Trip */}
-                            {trip.status !== 'Completed' && trip.status !== 'Cancelled' && (
-                              <button
-                                type="button"
-                                onClick={() => onEditTrip && onEditTrip(trip)}
-                                className="p-1.5 rounded hover:bg-[#252834] text-[#8e919f] hover:text-[#f0f0f4] transition-colors"
-                                title="Edit Trip"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
+                            <PermissionGate permission="trips.edit">
+                              {trip.status !== 'Completed' && trip.status !== 'Cancelled' && (
+                                <button
+                                  type="button"
+                                  onClick={() => onEditTrip && onEditTrip(trip)}
+                                  className="p-1.5 rounded hover:bg-[#252834] text-[#8e919f] hover:text-[#f0f0f4] transition-colors"
+                                  title="Edit Trip"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </PermissionGate>
 
                             {/* Delete Trip */}
-                            <button
-                              type="button"
-                              onClick={() => setDeleteConfirmId(trip.id)}
-                              className="p-1.5 rounded hover:bg-[#321719] text-[#7e818e] hover:text-[#f87171] transition-colors"
-                              title="Delete Trip"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <PermissionGate permission="trips.delete">
+                              <button
+                                type="button"
+                                onClick={() => setDeleteConfirmId(trip.id)}
+                                className="p-1.5 rounded hover:bg-[#321719] text-[#7e818e] hover:text-[#f87171] transition-colors"
+                                title="Delete Trip"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </PermissionGate>
                           </div>
                         )}
                       </td>

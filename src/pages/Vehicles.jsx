@@ -2,6 +2,9 @@ import React, { useState, useMemo } from 'react';
 import SearchBar from '../components/common/SearchBar';
 import StatusBadge from '../components/common/StatusBadge';
 import Button from '../components/common/Button';
+import PermissionGate from '../components/auth/PermissionGate';
+import { useAuth } from '../context/AuthContext';
+import { initialDrivers } from '../data/mockData';
 import {
   Plus,
   LayoutGrid,
@@ -21,13 +24,34 @@ export default function Vehicles({
   onDeleteVehicle,
   onViewDetails
 }) {
+  const { profile, roleSlug, getPermissionScope } = useAuth();
+  const vehicleScope = getPermissionScope('vehicles.view');
+
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'table'
 
+  const scopedVehicles = useMemo(() => {
+    if (vehicleScope !== 'assigned') return vehicles;
+    if (roleSlug === 'driver') {
+      const driverRecord = initialDrivers.find((d) => d.id === profile?.driverId);
+      const assignedPlateOrId = driverRecord?.vehicleAssigned;
+      const driverName = (profile?.fullName || '').toLowerCase();
+      return vehicles.filter(
+        (v) =>
+          (assignedPlateOrId && (v.plate === assignedPlateOrId || v.id === assignedPlateOrId)) ||
+          (driverName && (v.driver || '').toLowerCase() === driverName)
+      );
+    }
+    if (roleSlug === 'maintenance_staff') {
+      return vehicles.filter((v) => v.status === 'service' || (v.healthStatus && v.healthStatus !== 'Optimal'));
+    }
+    return vehicles;
+  }, [vehicles, vehicleScope, roleSlug, profile?.driverId, profile?.fullName]);
+
   const filteredVehicles = useMemo(() => {
     const term = searchTerm.toLowerCase();
-    return vehicles.filter((v) => {
+    return scopedVehicles.filter((v) => {
       const matchSearch =
         (v.plate || '').toLowerCase().includes(term) ||
         (v.model || v.type || '').toLowerCase().includes(term) ||
@@ -37,11 +61,11 @@ export default function Vehicles({
         statusFilter === 'ALL' || (v.status || '').toLowerCase() === statusFilter.toLowerCase();
       return matchSearch && matchStatus;
     });
-  }, [vehicles, searchTerm, statusFilter]);
+  }, [scopedVehicles, searchTerm, statusFilter]);
 
-  const activeCount = vehicles.filter((v) => v.status === 'active').length;
-  const serviceCount = vehicles.filter((v) => v.status === 'service').length;
-  const idleCount = vehicles.filter((v) => v.status === 'idle').length;
+  const activeCount = scopedVehicles.filter((v) => v.status === 'active').length;
+  const serviceCount = scopedVehicles.filter((v) => v.status === 'service').length;
+  const idleCount = scopedVehicles.filter((v) => v.status === 'idle').length;
 
   return (
     <div className="space-y-5">
@@ -58,16 +82,18 @@ export default function Vehicles({
             Manage your fleet telemetry, availability, and vehicle assignments.
           </p>
         </div>
-        <Button variant="primary" onClick={onAddVehicle} icon={Plus}>
-          Add vehicle
-        </Button>
+        <PermissionGate permission="vehicles.create">
+          <Button variant="primary" onClick={onAddVehicle} icon={Plus}>
+            Add vehicle
+          </Button>
+        </PermissionGate>
       </div>
 
       {/* Summary Stat Pills */}
       <div className="grid grid-cols-4 max-md:grid-cols-2 gap-3">
         <div className="bg-[#17191f] border border-[#292c35] p-3.5 rounded-[9px]">
           <span className="font-mono text-[9px] text-[#858894] uppercase">Total Fleet</span>
-          <p className="text-xl font-bold text-[#f0f0f4] mt-1 mb-0">{vehicles.length}</p>
+          <p className="text-xl font-bold text-[#f0f0f4] mt-1 mb-0">{scopedVehicles.length}</p>
         </div>
         <div className="bg-[#17191f] border border-[#292c35] p-3.5 rounded-[9px]">
           <span className="font-mono text-[9px] text-[#83d7a9] uppercase">Active on Road</span>
@@ -224,14 +250,16 @@ export default function Vehicles({
                     <span>Details</span>
                     <ArrowUpRight className="w-3 h-3" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onEditVehicle && onEditVehicle(veh)}
-                    className="text-[#858894] hover:text-[#f0f0f4] p-1 rounded hover:bg-[#20222a]"
-                    aria-label="Edit vehicle"
-                  >
-                    <MoreHorizontal className="w-3.5 h-3.5" />
-                  </button>
+                  <PermissionGate permission="vehicles.edit">
+                    <button
+                      type="button"
+                      onClick={() => onEditVehicle && onEditVehicle(veh)}
+                      className="text-[#858894] hover:text-[#f0f0f4] p-1 rounded hover:bg-[#20222a]"
+                      aria-label="Edit vehicle"
+                    >
+                      <MoreHorizontal className="w-3.5 h-3.5" />
+                    </button>
+                  </PermissionGate>
                 </div>
               </div>
             </div>
@@ -299,14 +327,16 @@ export default function Vehicles({
                       >
                         Details
                       </Button>
-                      <button
-                        type="button"
-                        onClick={() => onEditVehicle && onEditVehicle(veh)}
-                        className="text-[#858894] hover:text-[#f0f0f4] p-1 rounded"
-                        title="Edit"
-                      >
-                        <MoreHorizontal className="w-3.5 h-3.5" />
-                      </button>
+                      <PermissionGate permission="vehicles.edit">
+                        <button
+                          type="button"
+                          onClick={() => onEditVehicle && onEditVehicle(veh)}
+                          className="text-[#858894] hover:text-[#f0f0f4] p-1 rounded"
+                          title="Edit"
+                        >
+                          <MoreHorizontal className="w-3.5 h-3.5" />
+                        </button>
+                      </PermissionGate>
                     </div>
                   </td>
                 </tr>

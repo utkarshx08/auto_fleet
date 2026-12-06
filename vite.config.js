@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { rbacApiPlugin } from './src/server/rbacMiddleware.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -129,7 +130,7 @@ function gpsIngestionEndpoint() {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), gpsIngestionEndpoint()],
+  plugins: [react(), rbacApiPlugin(), gpsIngestionEndpoint()],
   server: {
     port: 3000,
     open: false

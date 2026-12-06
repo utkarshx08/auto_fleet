@@ -219,34 +219,34 @@ export default function Login({ onLoginSuccess }) {
           </Button>
         </form>
 
-        {/* Demo Fast Login Switcher */}
+        {/* Demo Fast Login Switcher (All 7 RBAC Roles) */}
         <div className="mt-5 pt-3.5 border-t border-[#252730]">
           <p className="text-[10px] text-[#858894] font-mono uppercase mb-2 text-center">
-            Quick-access fleet credentials
+            Quick-access RBAC role credentials
           </p>
-          <div className="grid grid-cols-2 gap-2 text-[10px]">
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('suryansh.tyagi@autrail.io');
-                setPassword('Password123!');
-              }}
-              className="px-2.5 py-1.5 rounded bg-[#20222a] hover:bg-[#282b35] text-[#d4d4dc] border border-[#2d303b] text-left truncate transition-colors"
-            >
-              <div className="font-semibold text-[#b49aff]">Suryansh Tyagi</div>
-              <div className="text-[9px] text-[#787b87]">Administrator</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('priya.patel@autrail.io');
-                setPassword('Password123!');
-              }}
-              className="px-2.5 py-1.5 rounded bg-[#20222a] hover:bg-[#282b35] text-[#d4d4dc] border border-[#2d303b] text-left truncate transition-colors"
-            >
-              <div className="font-semibold text-[#8be0b3]">Priya Patel</div>
-              <div className="text-[9px] text-[#787b87]">Maintenance Mgr</div>
-            </button>
+          <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+            {[
+              { name: 'Suryansh Tyagi', role: 'Super Admin', email: 'suryansh.tyagi@autrail.io', color: 'text-[#b49aff]' },
+              { name: 'Vikram Mehta', role: 'Fleet Manager', email: 'vikram.mehta@autrail.io', color: 'text-[#38bdf8]' },
+              { name: 'Aarav Sharma', role: 'Dispatcher', email: 'aarav.sharma@autrail.io', color: 'text-[#fbbf24]' },
+              { name: 'Rohan Verma', role: 'Driver', email: 'rohan.verma@autrail.io', color: 'text-[#8be0b3]' },
+              { name: 'Priya Patel', role: 'Maintenance Staff', email: 'priya.patel@autrail.io', color: 'text-[#f472b6]' },
+              { name: 'Neha Kapoor', role: 'Accountant / Finance', email: 'neha.kapoor@autrail.io', color: 'text-[#60a5fa]' },
+              { name: 'Kabir Singh', role: 'Viewer (Read-Only)', email: 'kabir.singh@autrail.io', color: 'text-[#94a3b8]' }
+            ].map((acc) => (
+              <button
+                key={acc.email}
+                type="button"
+                onClick={() => {
+                  setEmail(acc.email);
+                  setPassword('Password123!');
+                }}
+                className="px-2.5 py-1.5 rounded bg-[#20222a] hover:bg-[#282b35] text-[#d4d4dc] border border-[#2d303b] text-left truncate transition-all active:scale-[0.98] cursor-pointer"
+              >
+                <div className={`font-semibold truncate ${acc.color}`}>{acc.name}</div>
+                <div className="text-[9px] text-[#787b87] truncate">{acc.role}</div>
+              </button>
+            ))}
           </div>
         </div>
 

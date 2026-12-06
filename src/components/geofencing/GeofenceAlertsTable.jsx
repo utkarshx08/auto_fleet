@@ -10,6 +10,7 @@ import {
   Clock,
   Gauge
 } from 'lucide-react';
+import PermissionGate from '../auth/PermissionGate';
 
 export default function GeofenceAlertsTable({
   alerts = [],
@@ -239,26 +240,28 @@ export default function GeofenceAlertsTable({
                         <Crosshair className="w-3.5 h-3.5" />
                       </button>
 
-                      {alert.status === 'new' && (
-                        <button
-                          type="button"
-                          onClick={() => onAcknowledgeAlert(alert.id)}
-                          className="px-2 py-1 rounded bg-[#f59e0b]/10 text-[#fbbf24] hover:bg-[#f59e0b]/20 border border-[#f59e0b]/20 font-mono text-[10px] transition-colors"
-                        >
-                          ACK
-                        </button>
-                      )}
+                      <PermissionGate permission="geofencing.manage">
+                        {alert.status === 'new' && (
+                          <button
+                            type="button"
+                            onClick={() => onAcknowledgeAlert(alert.id)}
+                            className="px-2 py-1 rounded bg-[#f59e0b]/10 text-[#fbbf24] hover:bg-[#f59e0b]/20 border border-[#f59e0b]/20 font-mono text-[10px] transition-colors"
+                          >
+                            ACK
+                          </button>
+                        )}
 
-                      {alert.status !== 'resolved' && (
-                        <button
-                          type="button"
-                          onClick={() => onResolveAlert(alert.id)}
-                          className="px-2 py-1 rounded bg-[#8be0b3]/10 text-[#8be0b3] hover:bg-[#8be0b3]/20 border border-[#8be0b3]/20 font-mono text-[10px] transition-colors flex items-center gap-1"
-                        >
-                          <CheckCircle className="w-3 h-3" />
-                          <span>RESOLVE</span>
-                        </button>
-                      )}
+                        {alert.status !== 'resolved' && (
+                          <button
+                            type="button"
+                            onClick={() => onResolveAlert(alert.id)}
+                            className="px-2 py-1 rounded bg-[#8be0b3]/10 text-[#8be0b3] hover:bg-[#8be0b3]/20 border border-[#8be0b3]/20 font-mono text-[10px] transition-colors flex items-center gap-1"
+                          >
+                            <CheckCircle className="w-3 h-3" />
+                            <span>RESOLVE</span>
+                          </button>
+                        )}
+                      </PermissionGate>
                     </div>
                   </td>
                 </tr>
