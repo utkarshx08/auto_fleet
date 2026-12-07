@@ -7,6 +7,7 @@ import MaintenanceAlerts from '../components/dashboard/MaintenanceAlerts';
 import Button from '../components/common/Button';
 import TrueFocus from '../components/common/TrueFocus';
 import { useAuth } from '../context/AuthContext';
+import PermissionGate from '../components/auth/PermissionGate';
 import { Download, Plus } from 'lucide-react';
 
 export default function Dashboard({
@@ -55,24 +56,28 @@ export default function Dashboard({
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2.5 max-md:w-full">
-          <Button
-            variant="default"
-            size="md"
-            onClick={onExportReport}
-            icon={Download}
-            className="max-md:flex-1"
-          >
-            Export report
-          </Button>
-          <Button
-            variant="primary"
-            size="md"
-            onClick={onAddVehicle}
-            icon={Plus}
-            className="max-md:flex-1"
-          >
-            Add vehicle
-          </Button>
+          <PermissionGate permission="reports.export">
+            <Button
+              variant="default"
+              size="md"
+              onClick={onExportReport}
+              icon={Download}
+              className="max-md:flex-1"
+            >
+              Export report
+            </Button>
+          </PermissionGate>
+          <PermissionGate permission="vehicles.create">
+            <Button
+              variant="primary"
+              size="md"
+              onClick={onAddVehicle}
+              icon={Plus}
+              className="max-md:flex-1"
+            >
+              Add vehicle
+            </Button>
+          </PermissionGate>
         </div>
       </section>
 

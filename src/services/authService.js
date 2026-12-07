@@ -5,6 +5,8 @@
  */
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { storageService } from './storageService';
+import { normalizeRoleSlug } from './rbacConfig';
+import { apiClient } from './apiClient';
 
 const SESSION_KEY = 'autrail_auth_session_v3';
 const PROFILES_KEY = 'autrail_user_profiles_v3';
@@ -18,12 +20,29 @@ const DEFAULT_PRESEEDED_USERS = [
     passwordHash: 'seeded:Password123!', // Used only for offline demo verification fallback
     fullName: 'Suryansh Tyagi',
     phone: '+91 98101 23456',
-    role: 'Administrator',
+    role: 'Super Admin',
+    roleSlug: 'super_admin',
     companyName: 'Northstar Logistics India',
     avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
     emailConfirmed: true,
+    isActive: true,
     createdAt: '2025-01-15T08:30:00Z',
     updatedAt: '2025-01-15T08:30:00Z'
+  },
+  {
+    id: 'usr-fleet-vikram-005',
+    email: 'vikram.mehta@autrail.io',
+    passwordHash: 'seeded:Password123!',
+    fullName: 'Vikram Mehta',
+    phone: '+91 98101 23457',
+    role: 'Fleet Manager',
+    roleSlug: 'fleet_manager',
+    companyName: 'Northstar Logistics India',
+    avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+    emailConfirmed: true,
+    isActive: true,
+    createdAt: '2025-01-20T09:00:00Z',
+    updatedAt: '2025-01-20T09:00:00Z'
   },
   {
     id: 'usr-op-aarav-002',
@@ -31,10 +50,12 @@ const DEFAULT_PRESEEDED_USERS = [
     passwordHash: 'seeded:Password123!',
     fullName: 'Aarav Sharma',
     phone: '+91 98765 43210',
-    role: 'Fleet Operator',
+    role: 'Dispatcher',
+    roleSlug: 'dispatcher',
     companyName: 'Northstar Logistics India',
     avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
     emailConfirmed: true,
+    isActive: true,
     createdAt: '2025-02-01T10:15:00Z',
     updatedAt: '2025-02-01T10:15:00Z'
   },
@@ -44,10 +65,12 @@ const DEFAULT_PRESEEDED_USERS = [
     passwordHash: 'seeded:Password123!',
     fullName: 'Priya Patel',
     phone: '+91 98765 43211',
-    role: 'Maintenance Manager',
+    role: 'Maintenance Staff',
+    roleSlug: 'maintenance_staff',
     companyName: 'Northstar Logistics India',
     avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
     emailConfirmed: true,
+    isActive: true,
     createdAt: '2025-02-15T14:45:00Z',
     updatedAt: '2025-02-15T14:45:00Z'
   },
@@ -58,23 +81,73 @@ const DEFAULT_PRESEEDED_USERS = [
     fullName: 'Rohan Verma',
     phone: '+91 98765 43212',
     role: 'Driver',
+    roleSlug: 'driver',
+    driverId: 'drv-4',
     companyName: 'Northstar Logistics India',
     avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
     emailConfirmed: true,
+    isActive: true,
     createdAt: '2025-03-01T09:00:00Z',
     updatedAt: '2025-03-01T09:00:00Z'
+  },
+  {
+    id: 'usr-acct-neha-006',
+    email: 'neha.kapoor@autrail.io',
+    passwordHash: 'seeded:Password123!',
+    fullName: 'Neha Kapoor',
+    phone: '+91 98765 43213',
+    role: 'Accountant / Finance',
+    roleSlug: 'accountant_finance',
+    companyName: 'Northstar Logistics India',
+    avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
+    emailConfirmed: true,
+    isActive: true,
+    createdAt: '2025-03-05T11:30:00Z',
+    updatedAt: '2025-03-05T11:30:00Z'
+  },
+  {
+    id: 'usr-viewer-kabir-007',
+    email: 'kabir.singh@autrail.io',
+    passwordHash: 'seeded:Password123!',
+    fullName: 'Kabir Singh',
+    phone: '+91 98765 43214',
+    role: 'Viewer',
+    roleSlug: 'viewer',
+    companyName: 'Northstar Logistics India',
+    avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+    emailConfirmed: true,
+    isActive: true,
+    createdAt: '2025-03-10T12:00:00Z',
+    updatedAt: '2025-03-10T12:00:00Z'
   }
 ];
 
 /**
- * Retrieve local profiles dictionary
+ * Retrieve local profiles dictionary, merging any newly added preseeded RBAC role accounts
  */
 function getLocalProfiles() {
   const stored = storageService.getItem(PROFILES_KEY, null);
   if (stored && Array.isArray(stored) && stored.length > 0) {
-    return stored;
+    let changed = false;
+    const merged = stored.map((p) => {
+      const slug = normalizeRoleSlug(p.roleSlug || p.role);
+      if (!p.roleSlug || p.isActive === undefined) {
+        changed = true;
+        return { ...p, roleSlug: slug, isActive: p.isActive !== false };
+      }
+      return p;
+    });
+    for (const seed of DEFAULT_PRESEEDED_USERS) {
+      if (!merged.some((p) => p.id === seed.id || p.email.toLowerCase() === seed.email.toLowerCase())) {
+        merged.push(seed);
+        changed = true;
+      }
+    }
+    if (changed) {
+      storageService.setItem(PROFILES_KEY, merged);
+    }
+    return merged;
   }
-  // Initialize with preseeded accounts
   storageService.setItem(PROFILES_KEY, DEFAULT_PRESEEDED_USERS);
   return DEFAULT_PRESEEDED_USERS;
 }
@@ -147,6 +220,10 @@ export const authService = {
       const localSession = storageService.getItem(SESSION_KEY, null);
       if (localSession && localSession.user && localSession.user.id) {
         const profile = getStoredProfile(localSession.user.id) || localSession.profile;
+        if (profile && profile.isActive === false) {
+          storageService.removeItem(SESSION_KEY);
+          return { user: null, profile: null, session: null };
+        }
         return {
           user: localSession.user,
           profile,
@@ -223,6 +300,10 @@ export const authService = {
         throw new Error('No account found with this email address. Please check your credentials or register.');
       }
 
+      if (match.isActive === false) {
+        throw new Error('This account has been deactivated. Contact a Super Admin to restore access.');
+      }
+
       // Check password matching (supports seeded accounts and registered passwords)
       const validPassword = 
         match.passwordHash === cleanPass || 
@@ -250,13 +331,27 @@ export const authService = {
     // 3. Fetch / sync profile details
     const profile = await this.fetchUserProfile(authUser.id, authUser.email);
 
-    // 4. Persist active session
+    // 4. Persist active session & obtain server-signed RBAC API token
     const sessionObj = {
       user: authUser,
       profile,
       loggedInAt: new Date().toISOString()
     };
     storageService.setItem(SESSION_KEY, sessionObj);
+
+    try {
+      const apiRes = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: profile?.email || cleanEmail, password: cleanPass })
+      });
+      if (apiRes.ok) {
+        const apiData = await apiRes.json();
+        if (apiData.token) apiClient.setToken(apiData.token);
+      }
+    } catch {
+      // Static build / offline mode: local session remains active
+    }
 
     if (rememberMe) {
       storageService.setItem(REMEMBER_KEY, cleanEmail);
@@ -481,13 +576,11 @@ export const authService = {
 
     if (!cleanName) throw new Error('Full Name cannot be empty.');
 
-    // Security check: Only an existing Administrator can update role to Administrator
-    let newRole = existing?.role || 'Fleet Operator';
+    // Security check: Users cannot self-modify or escalate their own role via profile updates
+    let newRole = existing?.role || 'Dispatcher';
+    let newRoleSlug = normalizeRoleSlug(existing?.roleSlug || newRole);
     if (updates.role && updates.role !== existing?.role) {
-      if (updates.role === 'Administrator' && existing?.role !== 'Administrator') {
-        throw new Error('Unauthorized: Administrator privileges must be assigned through security administration.');
-      }
-      newRole = updates.role;
+      throw new Error('Unauthorized: Role changes must be performed by an administrator in User Management.');
     }
 
     const updatedProfile = {
@@ -499,6 +592,7 @@ export const authService = {
       companyName: cleanCompany,
       avatarUrl: cleanAvatar,
       role: newRole,
+      roleSlug: newRoleSlug,
       updatedAt: new Date().toISOString()
     };
 
@@ -637,6 +731,7 @@ export const authService = {
     } finally {
       storageService.removeItem(SESSION_KEY);
       storageService.removeItem(REMEMBER_KEY);
+      apiClient.clearToken();
     }
     return { success: true };
   },

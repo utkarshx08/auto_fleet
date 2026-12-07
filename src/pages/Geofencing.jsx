@@ -13,6 +13,7 @@ import GeofenceListTable from '../components/geofencing/GeofenceListTable';
 import GeofenceAlertsTable from '../components/geofencing/GeofenceAlertsTable';
 import CreateGeofenceModal from '../components/geofencing/CreateGeofenceModal';
 import useRealtimeTracking from '../hooks/useRealtimeTracking';
+import PermissionGate from '../components/auth/PermissionGate';
 import Button from '../components/common/Button';
 import {
   getGeofenceZones,
@@ -121,17 +122,19 @@ export default function Geofencing({ onShowToast }) {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => {
-              setEditingGeofence(null);
-              setIsModalOpen(true);
-            }}
-            icon={Plus}
-          >
-            Create Geofence
-          </Button>
+          <PermissionGate permission="geofencing.manage">
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => {
+                setEditingGeofence(null);
+                setIsModalOpen(true);
+              }}
+              icon={Plus}
+            >
+              Create Geofence
+            </Button>
+          </PermissionGate>
         </div>
       </div>
 

@@ -4,6 +4,8 @@ import Button from '../components/common/Button';
 import TrueFocus from '../components/common/TrueFocus';
 import EmptyState from '../components/common/EmptyState';
 import AddDriverModal from '../components/drivers/AddDriverModal';
+import PermissionGate from '../components/auth/PermissionGate';
+import { usePermission } from '../hooks/usePermission';
 import {
   Users,
   Plus,
@@ -73,14 +75,16 @@ export default function Drivers({
             Monitor operator credentials, duty status, safety compliance, and assignments.
           </p>
         </div>
-        <Button
-          variant="primary"
-          size="md"
-          onClick={() => setIsAddDriverOpen(true)}
-          icon={Plus}
-        >
-          Add driver
-        </Button>
+        <PermissionGate permission="drivers.create">
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => setIsAddDriverOpen(true)}
+            icon={Plus}
+          >
+            Add driver
+          </Button>
+        </PermissionGate>
       </div>
 
       {/* Summary Stat Cards */}

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
+import { rbacApiPlugin } from './src/server/rbacMiddleware.js';
 
 /**
  * Ensures MapLibre GL Web Worker is always available to Vite dev server
@@ -172,7 +173,7 @@ function gpsIngestionEndpoint() {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), maplibreWorkerPlugin(), gpsIngestionEndpoint()],
+  plugins: [react(), maplibreWorkerPlugin(), rbacApiPlugin(), gpsIngestionEndpoint()],
   server: {
     port: 3000,
     open: false

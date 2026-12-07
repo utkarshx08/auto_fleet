@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import Button from '../components/common/Button';
+import PermissionGate from '../components/auth/PermissionGate';
 import MaintenanceKPIGrid from '../components/maintenance/MaintenanceKPIGrid';
 import MaintenanceScheduleTable from '../components/maintenance/MaintenanceScheduleTable';
 import MaintenanceHistoryTable from '../components/maintenance/MaintenanceHistoryTable';
@@ -236,26 +237,30 @@ export default function Maintenance({
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Button
-            variant="default"
-            size="sm"
-            onClick={handleExportCSV}
-            icon={Download}
-          >
-            Export Ledger
-          </Button>
+          <PermissionGate permission="reports.export">
+            <Button
+              variant="default"
+              size="sm"
+              onClick={handleExportCSV}
+              icon={Download}
+            >
+              Export Ledger
+            </Button>
+          </PermissionGate>
 
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              setEditingSchedule(null);
-              setIsScheduleModalOpen(true);
-            }}
-            icon={Plus}
-          >
-            New schedule
-          </Button>
+          <PermissionGate permission="maintenance.create">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setEditingSchedule(null);
+                setIsScheduleModalOpen(true);
+              }}
+              icon={Plus}
+            >
+              New schedule
+            </Button>
+          </PermissionGate>
         </div>
       </div>
 

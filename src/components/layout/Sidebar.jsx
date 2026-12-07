@@ -20,7 +20,10 @@ import {
   Smartphone,
   User,
   HelpCircle,
-  X
+  X,
+  ShieldCheck,
+  UserCog,
+  ScrollText
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -33,7 +36,7 @@ export default function Sidebar({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { profile } = useAuth();
+  const { profile, hasPermission, hasAnyPermission, roleSlug } = useAuth();
 
   const userName = profile?.fullName || 'Suryansh Tyagi';
   const userRole = profile?.role || 'Fleet Administrator';
@@ -58,6 +61,7 @@ export default function Sidebar({
       label: 'Overview',
       icon: LayoutGrid,
       kbd: '⌘1',
+      allowed: true,
     },
     {
       id: 'vehicles',
@@ -65,24 +69,28 @@ export default function Sidebar({
       label: 'Vehicles',
       icon: Truck,
       count: vehicleCount,
+      allowed: hasPermission('vehicles.view'),
     },
     {
       id: 'tracking',
       path: '/tracking',
       label: 'Live tracking',
       icon: Navigation,
+      allowed: hasPermission('gps.view'),
     },
     {
       id: 'geofencing',
       path: '/geofencing',
       label: 'Geofencing',
       icon: ShieldAlert,
+      allowed: hasPermission('geofencing.view'),
     },
     {
       id: 'analytics',
       path: '/analytics',
       label: 'Analytics',
       icon: TrendingUp,
+      allowed: hasAnyPermission(['finance.view', 'reports.view']),
     },
     {
       id: 'maintenance',
@@ -90,29 +98,32 @@ export default function Sidebar({
       label: 'Maintenance',
       icon: Wrench,
       hasDot: maintenanceAlert,
+      allowed: hasPermission('maintenance.view'),
     },
     {
       id: 'drivers',
       path: '/drivers',
       label: 'Drivers',
       icon: Users,
+      allowed: hasPermission('drivers.view'),
     },
     {
       id: 'reports',
       path: '/reports',
       label: 'Reports',
       icon: FileText,
+      allowed: hasPermission('reports.view'),
     },
-  ];
+  ].filter((item) => item.allowed);
 
   const tripSubLinks = [
-    { id: 'dashboard', label: 'Trip Dashboard', tab: 'dashboard' },
-    { id: 'all', label: 'All Trips', tab: 'all' },
-    { id: 'create', label: 'Create New Trip', tab: 'create' },
-    { id: 'active', label: 'Active Trips', tab: 'active' },
-    { id: 'history', label: 'Trip History', tab: 'history' },
-    { id: 'reports', label: 'Trip Reports', tab: 'reports' },
-  ];
+    { id: 'dashboard', label: 'Trip Dashboard', tab: 'dashboard', allowed: hasPermission('trips.view') },
+    { id: 'all', label: 'All Trips', tab: 'all', allowed: hasPermission('trips.view') },
+    { id: 'create', label: 'Create New Trip', tab: 'create', allowed: hasPermission('trips.create') },
+    { id: 'active', label: 'Active Trips', tab: 'active', allowed: hasPermission('trips.view') },
+    { id: 'history', label: 'Trip History', tab: 'history', allowed: hasPermission('trips.view') },
+    { id: 'reports', label: 'Trip Reports', tab: 'reports', allowed: hasPermission('reports.view') },
+  ].filter((item) => item.allowed);
 
   const managementLinks = [
     {
@@ -120,32 +131,61 @@ export default function Sidebar({
       path: '/driver',
       label: 'Driver portal',
       icon: Smartphone,
+      allowed: roleSlug === 'driver' || hasAnyPermission(['trips.assign', 'drivers.view']),
     },
     {
       id: 'fuel',
       path: '/fuel',
       label: 'Fuel & energy',
       icon: Zap,
+      allowed: hasAnyPermission(['fuel.view', 'fuel.create']),
     },
     {
       id: 'routes',
       path: '/routes',
       label: 'Routes',
       icon: Compass,
+      allowed: hasPermission('gps.view'),
     },
     {
       id: 'profile',
       path: '/profile',
       label: 'My Profile',
       icon: User,
+      allowed: true,
     },
     {
       id: 'settings',
       path: '/settings',
       label: 'Settings',
       icon: Settings,
+      allowed: hasPermission('settings.manage'),
     },
-  ];
+  ].filter((item) => item.allowed);
+
+  const securityLinks = [
+    {
+      id: 'users',
+      path: '/users',
+      label: 'User Management',
+      icon: UserCog,
+      allowed: hasPermission('users.view'),
+    },
+    {
+      id: 'rbac',
+      path: '/rbac',
+      label: 'Roles & Permissions',
+      icon: ShieldCheck,
+      allowed: hasPermission('permissions.manage'),
+    },
+    {
+      id: 'audit-logs',
+      path: '/audit-logs',
+      label: 'Audit Logs',
+      icon: ScrollText,
+      allowed: hasPermission('audit_logs.view'),
+    },
+  ].filter((item) => item.allowed);
 
   const handleNavClick = (path) => {
     navigate(path);
@@ -264,6 +304,7 @@ export default function Sidebar({
           </div>
 
           {/* Section: Trip Management */}
+          {hasPermission('trips.view') && (
           <div>
             <div className="flex items-center justify-between px-2.5 mb-1.5">
               <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider m-0">
@@ -335,6 +376,7 @@ export default function Sidebar({
               </div>
             )}
           </div>
+          )}
 
           {/* Section: Management */}
           <div>
@@ -368,6 +410,41 @@ export default function Sidebar({
               })}
             </nav>
           </div>
+
+          {/* Section: Security & Admin */}
+          {securityLinks.length > 0 && (
+            <div>
+              <p className="text-[11px] font-semibold text-slate-400 px-2.5 mb-1.5 uppercase tracking-wider">
+                Security & Admin
+              </p>
+              <nav className="flex flex-col gap-0.5">
+                {securityLinks.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = currentPath === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleNavClick(item.path)}
+                      className={`h-9 flex items-center gap-2.5 px-2.5 rounded-lg text-xs transition-all cursor-pointer text-left w-full group relative ${
+                        isActive
+                          ? 'bg-[#EAF3FF] text-[#2879E8] font-semibold border border-[#D5E6FB]/70 shadow-2xs'
+                          : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 border border-transparent font-medium'
+                      }`}
+                      title={item.label}
+                    >
+                      <Icon
+                        className={`w-4 h-4 shrink-0 transition-colors ${
+                          isActive ? 'text-[#2879E8]' : 'text-slate-400 group-hover:text-slate-700'
+                        }`}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+          )}
         </div>
 
         {/* Sidebar Bottom: Help Card & User Profile */}

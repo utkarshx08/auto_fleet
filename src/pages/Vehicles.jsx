@@ -3,6 +3,9 @@ import SearchBar from '../components/common/SearchBar';
 import StatusBadge from '../components/common/StatusBadge';
 import EmptyState from '../components/common/EmptyState';
 import Button from '../components/common/Button';
+import PermissionGate from '../components/auth/PermissionGate';
+import { useAuth } from '../context/AuthContext';
+import { initialDrivers } from '../data/mockData';
 import {
   Plus,
   LayoutGrid,
@@ -19,13 +22,34 @@ export default function Vehicles({
   onDeleteVehicle,
   onViewDetails
 }) {
+  const { profile, roleSlug, getPermissionScope } = useAuth();
+  const vehicleScope = getPermissionScope('vehicles.view');
+
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'table'
 
+  const scopedVehicles = useMemo(() => {
+    if (vehicleScope !== 'assigned') return vehicles;
+    if (roleSlug === 'driver') {
+      const driverRecord = initialDrivers.find((d) => d.id === profile?.driverId);
+      const assignedPlateOrId = driverRecord?.vehicleAssigned;
+      const driverName = (profile?.fullName || '').toLowerCase();
+      return vehicles.filter(
+        (v) =>
+          (assignedPlateOrId && (v.plate === assignedPlateOrId || v.id === assignedPlateOrId)) ||
+          (driverName && (v.driver || '').toLowerCase() === driverName)
+      );
+    }
+    if (roleSlug === 'maintenance_staff') {
+      return vehicles.filter((v) => v.status === 'service' || v.status === 'maintenance' || (v.healthStatus && v.healthStatus !== 'Optimal'));
+    }
+    return vehicles;
+  }, [vehicles, vehicleScope, roleSlug, profile?.driverId, profile?.fullName]);
+
   const filteredVehicles = useMemo(() => {
     const term = searchTerm.toLowerCase();
-    return vehicles.filter((v) => {
+    return scopedVehicles.filter((v) => {
       const matchSearch =
         (v.plate || '').toLowerCase().includes(term) ||
         (v.model || v.type || '').toLowerCase().includes(term) ||
@@ -35,11 +59,11 @@ export default function Vehicles({
         statusFilter === 'ALL' || (v.status || '').toLowerCase() === statusFilter.toLowerCase();
       return matchSearch && matchStatus;
     });
-  }, [vehicles, searchTerm, statusFilter]);
+  }, [scopedVehicles, searchTerm, statusFilter]);
 
-  const activeCount = vehicles.filter((v) => v.status === 'active').length;
-  const serviceCount = vehicles.filter((v) => v.status === 'service' || v.status === 'maintenance').length;
-  const idleCount = vehicles.filter((v) => v.status === 'idle').length;
+  const activeCount = scopedVehicles.filter((v) => v.status === 'active').length;
+  const serviceCount = scopedVehicles.filter((v) => v.status === 'service' || v.status === 'maintenance').length;
+  const idleCount = scopedVehicles.filter((v) => v.status === 'idle').length;
 
   const getFuelFill = (fuel) => {
     if (fuel > 50) return 'bg-emerald-500';
@@ -62,16 +86,18 @@ export default function Vehicles({
             Manage fleet telemetry, service intervals, and real-time operator assignments.
           </p>
         </div>
-        <Button variant="primary" size="md" onClick={onAddVehicle} icon={Plus}>
-          Add vehicle
-        </Button>
+        <PermissionGate permission="vehicles.create">
+          <Button variant="primary" size="md" onClick={onAddVehicle} icon={Plus}>
+            Add vehicle
+          </Button>
+        </PermissionGate>
       </div>
 
       {/* Summary Stat Pills */}
       <div className="grid grid-cols-4 max-md:grid-cols-2 gap-4">
         <div className="glass-card glass-card-hover p-4 rounded-xl flex flex-col justify-between">
           <span className="text-xs font-medium text-slate-500">Total Assets</span>
-          <p className="text-2xl font-bold text-slate-900 mt-2 mb-0 tabular-nums">{vehicles.length}</p>
+          <p className="text-2xl font-bold text-slate-900 mt-2 mb-0 tabular-nums">{scopedVehicles.length}</p>
         </div>
         <div className="glass-card glass-card-hover p-4 rounded-xl flex flex-col justify-between">
           <span className="text-xs font-medium text-emerald-700">In Service</span>

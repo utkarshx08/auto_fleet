@@ -20,6 +20,9 @@ import {
   Bell
 } from 'lucide-react';
 import Button from '../components/common/Button';
+import PermissionGate from '../components/auth/PermissionGate';
+import AccessDenied from './AccessDenied';
+import { useAuth } from '../context/AuthContext';
 import TripCard from '../components/trips/TripCard';
 import TripTable from '../components/trips/TripTable';
 import TripStatusBadge from '../components/trips/TripStatusBadge';
@@ -45,6 +48,8 @@ export default function Trips({
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { profile, getPermissionScope } = useAuth();
+  const tripScope = getPermissionScope('trips.view');
 
   // Active Tab from query param or fallback to 'dashboard'
   const activeTab = searchParams.get('tab') || 'dashboard';
@@ -60,11 +65,23 @@ export default function Trips({
   const [editingTrip, setEditingTrip] = useState(null);
   const [selectedReportTrip, setSelectedReportTrip] = useState(null);
 
-  // Load Trips
+  // Load Trips (respecting assigned-only scope for Drivers)
   useEffect(() => {
     const loaded = getTrips();
-    setTrips(loaded);
-  }, [refreshKey]);
+    if (tripScope === 'assigned') {
+      const driverKey = profile?.driverId || 'drv-4';
+      const driverName = (profile?.fullName || '').toLowerCase();
+      setTrips(
+        loaded.filter(
+          (t) =>
+            t.assignedDriverId === driverKey ||
+            (driverName && (t.assignedDriverId || '').toLowerCase() === driverName)
+        )
+      );
+    } else {
+      setTrips(loaded);
+    }
+  }, [refreshKey, tripScope, profile?.driverId, profile?.fullName]);
 
   const handleOpenCreate = () => {
     setEditingTrip(null);
@@ -222,22 +239,26 @@ export default function Trips({
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2.5 max-md:w-full flex-wrap">
-          <Button
-            variant="quiet"
-            onClick={handleExportCSV}
-            icon={Download}
-            className="max-md:flex-1"
-          >
-            Export Trips
-          </Button>
-          <Button
-            variant="primary"
-            onClick={handleOpenCreate}
-            icon={Plus}
-            className="max-md:flex-1"
-          >
-            Create New Trip
-          </Button>
+          <PermissionGate permission="reports.export">
+            <Button
+              variant="quiet"
+              onClick={handleExportCSV}
+              icon={Download}
+              className="max-md:flex-1"
+            >
+              Export Trips
+            </Button>
+          </PermissionGate>
+          <PermissionGate permission="trips.create">
+            <Button
+              variant="primary"
+              onClick={handleOpenCreate}
+              icon={Plus}
+              className="max-md:flex-1"
+            >
+              Create New Trip
+            </Button>
+          </PermissionGate>
         </div>
       </section>
 
@@ -320,15 +341,17 @@ export default function Trips({
           <span>Trip Reports</span>
         </button>
 
-        <button
-          type="button"
-          onClick={handleResetData}
-          title="Reset database to demo seed data"
-          className="ml-auto text-[#68758A] hover:text-[#172033] p-2 rounded-xl hover:bg-[#F0F5FC] transition-colors flex items-center gap-1.5 text-xs font-medium"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span className="max-md:hidden">Reset Demo</span>
-        </button>
+        <PermissionGate permission="settings.manage">
+          <button
+            type="button"
+            onClick={handleResetData}
+            title="Reset database to demo seed data"
+            className="ml-auto text-[#68758A] hover:text-[#172033] p-2 rounded-xl hover:bg-[#F0F5FC] transition-colors flex items-center gap-1.5 text-xs font-medium"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span className="max-md:hidden">Reset Demo</span>
+          </button>
+        </PermissionGate>
       </div>
 
       {/* ========================================================================= */}
