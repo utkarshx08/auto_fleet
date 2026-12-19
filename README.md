@@ -233,8 +233,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 """
-
-base = Path("/mnt/data")
-(base / "README.md").write_text(readme, encoding="utf-8")
-(base / "LICENSE").write_text(license_text, encoding="utf-8")
-print("Created README.md and LICENSE.")
