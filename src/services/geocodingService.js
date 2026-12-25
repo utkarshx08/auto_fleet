@@ -4,8 +4,11 @@
 // Uses free OpenStreetMap Nominatim with in-memory LRU caching
 // ============================================================================
 
+import { getCachedItem, setCachedItem } from '../utils/browserCache';
+
 const geocodeCache = new Map();
 const inFlightRequests = new Map();
+const GEO_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Perform reverse geocoding via OpenStreetMap Nominatim
@@ -23,6 +26,12 @@ export async function reverseGeocode(lat, lng) {
 
   if (geocodeCache.has(cacheKey)) {
     return geocodeCache.get(cacheKey);
+  }
+
+  const persisted = getCachedItem(`geo:${cacheKey}`);
+  if (persisted) {
+    geocodeCache.set(cacheKey, persisted);
+    return persisted;
   }
 
   if (inFlightRequests.has(cacheKey)) {
@@ -72,6 +81,7 @@ export async function reverseGeocode(lat, lng) {
         geocodeCache.delete(oldestKey);
       }
       geocodeCache.set(cacheKey, result);
+      setCachedItem(`geo:${cacheKey}`, result, GEO_CACHE_TTL_MS);
 
       return result;
     } catch (err) {
