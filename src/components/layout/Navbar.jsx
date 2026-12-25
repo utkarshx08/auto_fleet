@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Command, Wifi, WifiOff, User, Settings, LogOut, ChevronDown, Shield } from 'lucide-react';
+import { Bell, Command, Wifi, WifiOff, User, Settings, LogOut, ChevronDown, Shield, Sun, Moon } from 'lucide-react';
 import useNetworkStatus from '../../hooks/useNetworkStatus';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 
 export default function Navbar({
   currentSection = 'Overview',
@@ -14,6 +15,7 @@ export default function Navbar({
   const navigate = useNavigate();
   const { isOnline } = useNetworkStatus();
   const { profile, logout, hasPermission } = useAuth();
+  const { isLight, toggleTheme } = useTheme();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -92,6 +94,27 @@ export default function Navbar({
             </div>
           )}
         </div>
+
+        {/* Theme Toggle Button */}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={isLight ? 'Switch to dark theme' : 'Switch to light theme'}
+          title={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+          className="theme-toggle-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#292c35] bg-[#17191f] hover:bg-[#1c1e25] text-[#f0f0f4] text-[11px] font-medium transition-all cursor-pointer"
+        >
+          {isLight ? (
+            <>
+              <Moon className="w-3.5 h-3.5 text-[#6d4aff]" />
+              <span className="hidden sm:inline">Dark</span>
+            </>
+          ) : (
+            <>
+              <Sun className="w-3.5 h-3.5 text-[#edaa69]" />
+              <span className="hidden sm:inline">Light</span>
+            </>
+          )}
+        </button>
 
         {/* Notifications Icon Button */}
         <button

@@ -211,3 +211,314 @@ body {
   }
 }
 
+
+/* ==========================================================================
+   AUTRAIL Light Theme ([data-theme="light"])
+   Preserves dark mode 100% untouched when [data-theme="dark"] is active.
+   ========================================================================== */
+html[data-theme="light"] {
+  --bg: #f4f6fb;
+  --panel: #ffffff;
+  --panel2: #f1f5f9;
+  --line: #e2e8f0;
+  --muted: #64748b;
+  --text: #0f172a;
+  --purple: #6d4aff;
+  --purple-primary: #6d4aff;
+  --green: #059669;
+  color-scheme: light;
+}
+
+html[data-theme="light"] body {
+  background: #f4f6fb !important;
+  color: #0f172a !important;
+}
+
+/* Smooth theme transition */
+html[data-theme="light"] body,
+html[data-theme="light"] header,
+html[data-theme="light"] aside,
+html[data-theme="light"] main,
+html[data-theme="light"] footer {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.15s ease;
+}
+
+/* Light Scrollbar */
+html[data-theme="light"] ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+html[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Canvas & Shell Surfaces */
+html[data-theme="light"] .bg-\[\#101116\],
+html[data-theme="light"] .bg-\[\#0f1015\],
+html[data-theme="light"] .bg-\[\#0b0c10\],
+html[data-theme="light"] .bg-bg-primary {
+  background-color: #f4f6fb !important;
+}
+
+html[data-theme="light"] .bg-\[\#121319\],
+html[data-theme="light"] .bg-\[\#14161c\],
+html[data-theme="light"] .bg-\[\#15171e\],
+html[data-theme="light"] .bg-bg-sidebar {
+  background-color: #f8fafc !important;
+}
+
+html[data-theme="light"] .bg-\[\#17191f\],
+html[data-theme="light"] .bg-\[\#181a21\],
+html[data-theme="light"] .bg-\[\#1a1c24\],
+html[data-theme="light"] .bg-bg-surface,
+html[data-theme="light"] .bg-bg-card {
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03);
+}
+
+html[data-theme="light"] .bg-\[\#1c1e25\],
+html[data-theme="light"] .bg-\[\#20222a\],
+html[data-theme="light"] .bg-\[\#22242d\],
+html[data-theme="light"] .bg-bg-elevated,
+html[data-theme="light"] .bg-bg-input,
+html[data-theme="light"] .bg-bg-hover {
+  background-color: #f1f5f9 !important;
+}
+
+/* Translucent dark surfaces */
+html[data-theme="light"] .bg-\[\#101116\]\/80,
+html[data-theme="light"] .bg-\[\#101116\]\/90,
+html[data-theme="light"] .bg-\[\#121319\]\/50,
+html[data-theme="light"] .bg-\[\#121319\]\/80 {
+  background-color: rgba(248, 250, 252, 0.92) !important;
+}
+
+html[data-theme="light"] .bg-\[\#17191f\]\/80,
+html[data-theme="light"] .bg-\[\#17191f\]\/90,
+html[data-theme="light"] .bg-\[\#17191f\]\/95 {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+}
+
+html[data-theme="light"] .bg-\[\#1c1e25\]\/50,
+html[data-theme="light"] .bg-\[\#20222a\]\/50,
+html[data-theme="light"] .bg-\[\#20222a\]\/60 {
+  background-color: rgba(241, 245, 249, 0.85) !important;
+}
+
+/* Hover States */
+html[data-theme="light"] .hover\:bg-\[\#1c1e25\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#20222a\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#22242d\]:hover,
+html[data-theme="light"] .hover\:bg-bg-hover:hover {
+  background-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .hover\:bg-\[\#17191f\]:hover {
+  background-color: #f8fafc !important;
+}
+
+/* Borders & Dividers */
+html[data-theme="light"] .border-\[\#292c35\],
+html[data-theme="light"] .border-\[\#252730\],
+html[data-theme="light"] .border-\[\#2b2e38\],
+html[data-theme="light"] .border-\[\#242630\],
+html[data-theme="light"] .border-\[\#1c1e25\],
+html[data-theme="light"] .border-\[\#1c1e27\],
+html[data-theme="light"] .border-\[\#22242d\],
+html[data-theme="light"] .border-\[\#343641\],
+html[data-theme="light"] .border-border-default {
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .divide-\[\#252730\] > :not([hidden]) ~ :not([hidden]),
+html[data-theme="light"] .divide-\[\#292c35\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e2e8f0 !important;
+}
+
+/* Typography Hierarchy */
+html[data-theme="light"] .text-\[\#f0f0f4\],
+html[data-theme="light"] .text-\[\#eee\],
+html[data-theme="light"] .text-\[\#dedee5\],
+html[data-theme="light"] .text-\[\#ddd\],
+html[data-theme="light"] .text-\[\#fff\],
+html[data-theme="light"] .text-\[\#ffffff\],
+html[data-theme="light"] .text-text-primary {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .hover\:text-\[\#f0f0f4\]:hover,
+html[data-theme="light"] .hover\:text-\[\#fff\]:hover,
+html[data-theme="light"] .hover\:text-text-primary:hover {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .text-\[\#aeb0ba\],
+html[data-theme="light"] .text-\[\#bdbec8\],
+html[data-theme="light"] .text-\[\#d1d1da\],
+html[data-theme="light"] .text-\[\#a7a9b5\],
+html[data-theme="light"] .text-\[\#a5a6b0\],
+html[data-theme="light"] .text-text-secondary {
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .text-\[\#858894\],
+html[data-theme="light"] .text-\[\#858997\],
+html[data-theme="light"] .text-\[\#888b97\],
+html[data-theme="light"] .text-\[\#7d808c\],
+html[data-theme="light"] .text-\[\#777b87\],
+html[data-theme="light"] .text-\[\#666a76\],
+html[data-theme="light"] .text-\[\#70737f\],
+html[data-theme="light"] .text-\[\#686c78\],
+html[data-theme="light"] .text-\[\#747783\],
+html[data-theme="light"] .text-\[\#8b8e9a\],
+html[data-theme="light"] .text-\[\#9ca19f\],
+html[data-theme="light"] .text-\[\#555\],
+html[data-theme="light"] .text-\[\#777\],
+html[data-theme="light"] .text-text-muted {
+  color: #64748b !important;
+}
+
+/* Primary Purple Accent & CTA Buttons */
+html[data-theme="light"] .bg-\[\#b49aff\],
+html[data-theme="light"] .bg-\[\#ad91ff\] {
+  background-color: #6d4aff !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .bg-\[\#b49aff\] *,
+html[data-theme="light"] .bg-\[\#ad91ff\] * {
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .hover\:bg-\[\#c4b3ff\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#9b83ed\]:hover {
+  background-color: #5b38eb !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .text-\[\#b49aff\],
+html[data-theme="light"] .text-\[\#ad91ff\],
+html[data-theme="light"] .text-\[\#c4b3ff\],
+html[data-theme="light"] .text-\[\#c7b6ff\],
+html[data-theme="light"] .text-primary {
+  color: #6d4aff !important;
+}
+
+html[data-theme="light"] .group:hover .group-hover\:text-\[\#b49aff\] {
+  color: #6d4aff !important;
+}
+
+html[data-theme="light"] .bg-\[\#b49aff\]\/10,
+html[data-theme="light"] .bg-\[\#b49aff\]\/15,
+html[data-theme="light"] .bg-\[\#b49aff\]\/20,
+html[data-theme="light"] .bg-\[\#24212f\],
+html[data-theme="light"] .bg-\[\#40375b\],
+html[data-theme="light"] .bg-\[\#514365\] {
+  background-color: #ede9fe !important;
+  color: #5b21b6 !important;
+}
+
+html[data-theme="light"] .text-\[\#e9dfff\],
+html[data-theme="light"] .text-\[\#e9e2ff\] {
+  color: #5b21b6 !important;
+}
+
+html[data-theme="light"] .border-\[\#b49aff\],
+html[data-theme="light"] .border-\[\#b49aff\]\/30,
+html[data-theme="light"] .border-\[\#b49aff\]\/40,
+html[data-theme="light"] .border-\[\#433b5c\],
+html[data-theme="light"] .border-\[\#3b354d\],
+html[data-theme="light"] .border-\[\#4b4360\] {
+  border-color: #c4b5fd !important;
+}
+
+/* Status Badges: Green, Amber, Blue, Red */
+html[data-theme="light"] .bg-\[\#1c302a\],
+html[data-theme="light"] .bg-\[\#8be0b3\]\/10,
+html[data-theme="light"] .bg-\[\#8be0b3\]\/15 {
+  background-color: #ecfdf5 !important;
+}
+
+html[data-theme="light"] .text-\[\#8be0b3\],
+html[data-theme="light"] .text-\[\#80d9a9\],
+html[data-theme="light"] .text-\[\#75d5a2\],
+html[data-theme="light"] .text-\[\#83d7a9\] {
+  color: #059669 !important;
+}
+
+html[data-theme="light"] .border-\[\#2c493d\],
+html[data-theme="light"] .border-\[\#8be0b3\]\/30 {
+  border-color: #a7f3d0 !important;
+}
+
+html[data-theme="light"] .bg-\[\#382c25\],
+html[data-theme="light"] .bg-\[\#46352c\],
+html[data-theme="light"] .bg-\[\#edaa69\]\/10,
+html[data-theme="light"] .bg-\[\#edaa69\]\/15 {
+  background-color: #fffbeb !important;
+}
+
+html[data-theme="light"] .text-\[\#edaa69\],
+html[data-theme="light"] .text-\[\#e5a46e\],
+html[data-theme="light"] .text-\[\#e3ac77\],
+html[data-theme="light"] .text-\[\#d99d70\] {
+  color: #b45309 !important;
+}
+
+html[data-theme="light"] .border-\[\#523d30\],
+html[data-theme="light"] .border-\[\#edaa69\]\/30 {
+  border-color: #fde68a !important;
+}
+
+html[data-theme="light"] .bg-\[\#263543\],
+html[data-theme="light"] .bg-\[\#8dc8ed\]\/10,
+html[data-theme="light"] .bg-\[\#8dc8ed\]\/15 {
+  background-color: #eff6ff !important;
+}
+
+html[data-theme="light"] .text-\[\#8dc8ed\] {
+  color: #0284c7 !important;
+}
+
+html[data-theme="light"] .hover\:bg-red-950\/40:hover {
+  background-color: #fef2f2 !important;
+}
+
+html[data-theme="light"] .text-red-400 {
+  color: #dc2626 !important;
+}
+
+/* Form Controls */
+html[data-theme="light"] input,
+html[data-theme="light"] select,
+html[data-theme="light"] textarea {
+  color: #0f172a;
+}
+
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* Dashboard Van Visual Scene in Light Mode */
+html[data-theme="light"] .van-scene {
+  background: radial-gradient(ellipse at 55% 55%, rgba(109, 74, 255, 0.12) 0, rgba(226, 232, 240, 0.5) 45%, transparent 74%);
+}
+
+html[data-theme="light"] .van-shadow {
+  background: rgba(15, 23, 42, 0.28);
+}
+
+/* Theme Toggle Pill Accent in Light Mode */
+html[data-theme="light"] .theme-toggle-btn {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+html[data-theme="light"] .theme-toggle-btn:hover {
+  background-color: #f1f5f9 !important;
+}
