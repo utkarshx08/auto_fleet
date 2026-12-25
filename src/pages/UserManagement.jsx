@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import {
-  UserCog,
   Plus,
   Shield,
   CheckCircle2,
@@ -89,13 +88,13 @@ export default function UserManagement({ onShowToast }) {
       {/* Header */}
       <section className="flex items-end justify-between py-2 max-md:flex-col max-md:items-start max-md:gap-4">
         <div>
-          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-0.5">
+          <span className="font-mono text-[10px] tracking-[1.2px] text-[#858894] uppercase block mb-1">
             Identity & Access Control
           </span>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight m-0">
-            User Management
+          <h1 className="text-[28px] tracking-[-1px] font-bold text-[#f0f0f4] m-0">
+            User Management<span className="text-[#ad91ff]">.</span>
           </h1>
-          <p className="text-xs text-slate-500 mt-1 mb-0">
+          <p className="text-xs text-[#898c98] mt-1 mb-0">
             Manage fleet personnel accounts, assign roles, and enforce least-privilege access.
           </p>
         </div>
@@ -108,7 +107,7 @@ export default function UserManagement({ onShowToast }) {
       </section>
 
       {/* Filter Toolbar */}
-      <div className="bg-white/95 border border-slate-200/90 rounded-2xl p-4 shadow-liquid-card flex items-center justify-between gap-3 flex-wrap">
+      <div className="bg-[#17191f] border border-[#292c35] rounded-[10px] p-4 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5 flex-wrap flex-1">
           <SearchBar
             value={search}
@@ -120,7 +119,7 @@ export default function UserManagement({ onShowToast }) {
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 outline-none focus:border-[#2879E8]"
+            className="h-9 px-3 rounded-lg bg-[#20222a] border border-[#30333d] text-xs font-medium text-[#e0e0e7] outline-none focus:border-[#b49aff]"
           >
             <option value="ALL">All Roles</option>
             {roles.map((r) => (
@@ -130,17 +129,17 @@ export default function UserManagement({ onShowToast }) {
             ))}
           </select>
         </div>
-        <span className="text-xs font-semibold text-slate-500 tabular-nums">
+        <span className="text-xs font-mono font-semibold text-[#858894] tabular-nums">
           {users.length} account{users.length === 1 ? '' : 's'}
         </span>
       </div>
 
       {/* Users Table */}
-      <div className="bg-white/95 border border-slate-200/90 rounded-2xl shadow-liquid-card overflow-hidden">
+      <div className="bg-[#17191f] border border-[#292c35] rounded-[10px] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[760px]">
             <thead>
-              <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+              <tr className="bg-[#121319] border-b border-[#292c35] font-mono text-[10px] font-semibold text-[#858894] uppercase tracking-wider">
                 <th className="py-3 px-4">User</th>
                 <th className="py-3 px-4">Role Assignment</th>
                 <th className="py-3 px-4">Status</th>
@@ -148,27 +147,27 @@ export default function UserManagement({ onShowToast }) {
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-[#252730] text-xs">
               {users.map((u) => {
                 const isSelf = u.id === profile?.id;
                 const isActive = u.isActive !== false;
                 return (
-                  <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
+                  <tr key={u.id} className="hover:bg-[#1c1e25] transition-colors">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#2879E8] border border-blue-200/70 flex items-center justify-center font-bold text-xs shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-[#24212f] text-[#c4b3ff] border border-[#3b3353] flex items-center justify-center font-bold text-xs shrink-0">
                           {(u.fullName || 'U').slice(0, 2).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                          <div className="font-semibold text-[#f0f0f4] flex items-center gap-1.5">
                             <span>{u.fullName}</span>
                             {isSelf && (
-                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-blue-50 text-[#2879E8] border border-blue-200/60">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#24212f] text-[#c4b3ff] border border-[#3b3353]">
                                 You
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-500">{u.email}</div>
+                          <div className="text-[11px] text-[#858894]">{u.email}</div>
                         </div>
                       </div>
                     </td>
@@ -179,7 +178,7 @@ export default function UserManagement({ onShowToast }) {
                           value={u.roleSlug}
                           onChange={(e) => handleRoleChange(u, e.target.value)}
                           aria-label={`Role for ${u.fullName}`}
-                          className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 outline-none focus:border-[#2879E8] cursor-pointer"
+                          className="h-8 px-2.5 rounded-lg bg-[#20222a] border border-[#30333d] text-xs font-semibold text-[#f0f0f4] outline-none focus:border-[#b49aff] cursor-pointer"
                         >
                           {roles
                             .filter((r) => r.isActive)
@@ -190,27 +189,27 @@ export default function UserManagement({ onShowToast }) {
                             ))}
                         </select>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold text-[11px]">
-                          <Shield className="w-3 h-3 text-[#2879E8]" />
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#20222a] text-[#e0e0e7] border border-[#30333d] font-semibold text-[11px]">
+                          <Shield className="w-3 h-3 text-[#b49aff]" />
                           {u.role}
-                          {isSelf && <Lock className="w-2.5 h-2.5 text-slate-400" />}
+                          {isSelf && <Lock className="w-2.5 h-2.5 text-[#858894]" />}
                         </span>
                       )}
                     </td>
 
                     <td className="py-3 px-4">
                       {isActive ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#122822] text-[#8be0b3] border border-[#1d4c3e]">
                           <CheckCircle2 className="w-3 h-3" /> Active
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#2a161b] text-[#f87171] border border-[#522931]">
                           <XCircle className="w-3 h-3" /> Deactivated
                         </span>
                       )}
                     </td>
 
-                    <td className="py-3 px-4 text-slate-500 tabular-nums">
+                    <td className="py-3 px-4 text-[#858894] font-mono text-[11px] tabular-nums">
                       {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '—'}
                     </td>
 
@@ -241,44 +240,44 @@ export default function UserManagement({ onShowToast }) {
       >
         <form onSubmit={handleCreateUser} className="space-y-3.5 text-xs">
           <div>
-            <label className="font-semibold text-slate-700 block mb-1">Full Name</label>
+            <label className="font-semibold text-[#d1d1da] block mb-1">Full Name</label>
             <input
               type="text"
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="e.g. Ananya Verma"
-              className="w-full h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 outline-none focus:border-[#2879E8]"
+              className="w-full h-9 px-3 rounded-lg bg-[#20222a] border border-[#30333d] text-[#f0f0f4] outline-none focus:border-[#b49aff]"
             />
           </div>
           <div>
-            <label className="font-semibold text-slate-700 block mb-1">Email Address</label>
+            <label className="font-semibold text-[#d1d1da] block mb-1">Email Address</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="ananya@autrail.io"
-              className="w-full h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 outline-none focus:border-[#2879E8]"
+              className="w-full h-9 px-3 rounded-lg bg-[#20222a] border border-[#30333d] text-[#f0f0f4] outline-none focus:border-[#b49aff]"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-semibold text-slate-700 block mb-1">Phone</label>
+              <label className="font-semibold text-[#d1d1da] block mb-1">Phone</label>
               <input
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 98..."
-                className="w-full h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 outline-none focus:border-[#2879E8]"
+                className="w-full h-9 px-3 rounded-lg bg-[#20222a] border border-[#30333d] text-[#f0f0f4] outline-none focus:border-[#b49aff]"
               />
             </div>
             <div>
-              <label className="font-semibold text-slate-700 block mb-1">Assign Role</label>
+              <label className="font-semibold text-[#d1d1da] block mb-1">Assign Role</label>
               <select
                 value={roleSlug}
                 onChange={(e) => setRoleSlug(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 outline-none focus:border-[#2879E8]"
+                className="w-full h-9 px-3 rounded-lg bg-[#20222a] border border-[#30333d] text-[#f0f0f4] outline-none focus:border-[#b49aff]"
               >
                 {roles
                   .filter((r) => r.isActive)
@@ -291,7 +290,7 @@ export default function UserManagement({ onShowToast }) {
             </div>
           </div>
           <div>
-            <label className="font-semibold text-slate-700 block mb-1">Initial Password (min 8 chars)</label>
+            <label className="font-semibold text-[#d1d1da] block mb-1">Initial Password (min 8 chars)</label>
             <input
               type="password"
               required
@@ -299,7 +298,7 @@ export default function UserManagement({ onShowToast }) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 outline-none focus:border-[#2879E8]"
+              className="w-full h-9 px-3 rounded-lg bg-[#20222a] border border-[#30333d] text-[#f0f0f4] outline-none focus:border-[#b49aff]"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">

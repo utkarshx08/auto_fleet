@@ -30,7 +30,14 @@ export default function MainLayout({
     if (pathname.startsWith('/routes')) return 'Routes';
     if (pathname.startsWith('/fuel')) return 'Fuel & Energy';
     if (pathname.startsWith('/profile')) return 'Operator Profile';
+    if (pathname.startsWith('/users')) return 'User Management';
+    if (pathname.startsWith('/rbac')) return 'Roles & Permissions';
+    if (pathname.startsWith('/audit-logs')) return 'Audit Logs';
     if (pathname.startsWith('/settings')) return 'Settings';
+    if (pathname.startsWith('/users')) return 'User Management';
+    if (pathname.startsWith('/rbac')) return 'Roles & Permissions';
+    if (pathname.startsWith('/audit-logs')) return 'Audit Logs';
+    if (pathname.startsWith('/unauthorized')) return 'Access Denied';
     return 'Overview';
   };
 
