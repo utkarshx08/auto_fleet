@@ -11,6 +11,14 @@ import {
   normalizeRoleSlug
 } from '../services/rbacConfig.js';
 import { initialTrips } from '../data/tripMockData.js';
+import {
+  getCache,
+  setCache,
+  delCache,
+  delCachePrefix,
+  getCacheBackend,
+  getCacheStats
+} from './redisCache.js';
 
 const SERVER_SECRET = process.env.AUTRAIL_SESSION_SECRET || 'autrail-rbac-server-secret-key-v1';
 
@@ -51,6 +59,7 @@ function logAudit({ actorId = null, actorEmail = 'anonymous', action, entityType
     createdAt: new Date().toISOString()
   });
   if (serverAuditLogs.length > 500) serverAuditLogs.length = 500;
+  delCachePrefix('audit:').catch(() => {});
 }
 
 export function signServerToken(userId) {
@@ -92,9 +101,13 @@ function sanitizeUser(u) {
   return safe;
 }
 
-function sendJson(res, statusCode, body) {
+function sendJson(res, statusCode, body, cacheStatus = null) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json');
+  if (cacheStatus) {
+    res.setHeader('X-Cache', cacheStatus);
+    res.setHeader('X-Cache-Backend', getCacheBackend());
+  }
   res.end(JSON.stringify(body));
 }
 
@@ -212,15 +225,25 @@ export function rbacApiPlugin() {
           if (urlPath === '/rbac/me' && req.method === 'GET') {
             const user = authenticateRequest(req);
             if (!user) return sendJson(res, 401, { success: false, status: 401, error: 'Unauthorized' });
+            const cacheKey = `rbac:me:${user.id}`;
+            const cached = await getCache(cacheKey);
+            if (cached) return sendJson(res, 200, cached, 'HIT');
             const { role, permissions } = resolveUserContext(user);
-            return sendJson(res, 200, { success: true, user: sanitizeUser(user), role, permissions });
+            const payload = { success: true, user: sanitizeUser(user), role, permissions };
+            await setCache(cacheKey, payload, 60);
+            return sendJson(res, 200, payload, 'MISS');
           }
 
           // 3. GET /api/rbac/roles
           if (urlPath === '/rbac/roles' && req.method === 'GET') {
             const ctx = requirePermission(req, res, 'permissions.manage');
             if (!ctx) return;
-            return sendJson(res, 200, { success: true, roles: serverRoles, permissions: INITIAL_PERMISSIONS, matrix: serverMatrix });
+            const cacheKey = 'rbac:roles';
+            const cached = await getCache(cacheKey);
+            if (cached) return sendJson(res, 200, cached, 'HIT');
+            const payload = { success: true, roles: serverRoles, permissions: INITIAL_PERMISSIONS, matrix: serverMatrix };
+            await setCache(cacheKey, payload, 300);
+            return sendJson(res, 200, payload, 'MISS');
           }
 
           // 4. POST /api/rbac/roles
@@ -237,6 +260,7 @@ export function rbacApiPlugin() {
             const newRole = { id: `role-${Date.now()}`, slug, name, description: String(body.description || ''), isSystem: false, isActive: true, hierarchyLevel: 15 };
             serverRoles.push(newRole);
             serverMatrix[slug] = {};
+            await delCache('rbac:roles');
             logAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: 'ROLE_CREATED', entityType: 'role', entityId: slug, details: { name }, status: 'SUCCESS' });
             return sendJson(res, 201, { success: true, role: newRole });
           }
@@ -260,6 +284,8 @@ export function rbacApiPlugin() {
                 'settings.manage': 'all'
               }
             };
+            await delCache('rbac:roles');
+            await delCachePrefix('rbac:me:');
             logAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: 'PERMISSIONS_MATRIX_UPDATED', entityType: 'role_permissions', status: 'SUCCESS' });
             return sendJson(res, 200, { success: true, matrix: serverMatrix });
           }
@@ -268,8 +294,13 @@ export function rbacApiPlugin() {
           if (urlPath === '/users' && req.method === 'GET') {
             const ctx = requirePermission(req, res, 'users.view');
             if (!ctx) return;
+            const cacheKey = 'users:list';
+            const cached = await getCache(cacheKey);
+            if (cached) return sendJson(res, 200, cached, 'HIT');
             const users = Array.from(serverUsers.values()).map(sanitizeUser);
-            return sendJson(res, 200, { success: true, users });
+            const payload = { success: true, users };
+            await setCache(cacheKey, payload, 60);
+            return sendJson(res, 200, payload, 'MISS');
           }
 
           // 7. PATCH /api/users/:id/role
@@ -302,6 +333,8 @@ export function rbacApiPlugin() {
 
             targetUser.role = nextRole.name;
             targetUser.roleSlug = nextRole.slug;
+            await delCache('users:list');
+            await delCache(`rbac:me:${targetId}`);
             logAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: 'USER_ROLE_CHANGED', entityType: 'user', entityId: targetId, details: { newRole: nextRole.name }, status: 'SUCCESS' });
             return sendJson(res, 200, { success: true, user: sanitizeUser(targetUser) });
           }
@@ -326,6 +359,8 @@ export function rbacApiPlugin() {
               }
             }
             targetUser.isActive = nextActive;
+            await delCache('users:list');
+            await delCache(`rbac:me:${targetId}`);
             logAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: nextActive ? 'USER_ACTIVATED' : 'USER_DEACTIVATED', entityType: 'user', entityId: targetId, status: 'SUCCESS' });
             return sendJson(res, 200, { success: true, user: sanitizeUser(targetUser) });
           }
@@ -334,30 +369,54 @@ export function rbacApiPlugin() {
           if (urlPath === '/trips' && req.method === 'GET') {
             const ctx = requirePermission(req, res, 'trips.view');
             if (!ctx) return;
+            const scopeKey = ctx.scope === 'assigned' ? `driver:${ctx.user.driverId}` : 'all';
+            const cacheKey = `trips:list:${scopeKey}`;
+            const cached = await getCache(cacheKey);
+            if (cached) return sendJson(res, 200, cached, 'HIT');
             const filtered = ctx.scope === 'assigned'
               ? serverTrips.filter((t) => t.assignedDriverId === ctx.user.driverId)
               : serverTrips;
-            return sendJson(res, 200, { success: true, trips: filtered });
+            const payload = { success: true, trips: filtered };
+            await setCache(cacheKey, payload, 60);
+            return sendJson(res, 200, payload, 'MISS');
           }
 
           const tripMatch = urlPath.match(/^\/trips\/([^/]+)$/);
           if (tripMatch && req.method === 'GET') {
             const ctx = requirePermission(req, res, 'trips.view');
             if (!ctx) return;
-            const trip = serverTrips.find((t) => t.id === tripMatch[1]);
+            const cacheKey = `trips:item:${tripMatch[1]}`;
+            let trip = await getCache(cacheKey);
+            const cacheHit = Boolean(trip);
+            if (!trip) {
+              trip = serverTrips.find((t) => t.id === tripMatch[1]);
+              if (trip) await setCache(cacheKey, trip, 60);
+            }
             if (!trip) return sendJson(res, 404, { success: false, error: 'Trip not found.' });
             if (ctx.scope === 'assigned' && trip.assignedDriverId !== ctx.user.driverId) {
               logAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: 'IDOR_TRIP_BLOCKED', entityType: 'trip', entityId: trip.id, status: 'DENIED' });
               return sendJson(res, 403, { success: false, status: 403, error: 'Forbidden: You may only access trips assigned to you.' });
             }
-            return sendJson(res, 200, { success: true, trip });
+            return sendJson(res, 200, { success: true, trip }, cacheHit ? 'HIT' : 'MISS');
           }
 
           // 10. GET /api/audit-logs
           if (urlPath === '/audit-logs' && req.method === 'GET') {
             const ctx = requirePermission(req, res, 'audit_logs.view');
             if (!ctx) return;
-            return sendJson(res, 200, { success: true, logs: serverAuditLogs });
+            const cacheKey = 'audit:logs';
+            const cached = await getCache(cacheKey);
+            if (cached) return sendJson(res, 200, cached, 'HIT');
+            const payload = { success: true, logs: serverAuditLogs };
+            await setCache(cacheKey, payload, 15);
+            return sendJson(res, 200, payload, 'MISS');
+          }
+
+          // 11. GET /api/cache/status — Inspect Redis / fallback cache hit rate
+          if (urlPath === '/cache/status' && req.method === 'GET') {
+            const ctx = requirePermission(req, res, 'settings.manage');
+            if (!ctx) return;
+            return sendJson(res, 200, { success: true, cache: getCacheStats() });
           }
 
           return next();
