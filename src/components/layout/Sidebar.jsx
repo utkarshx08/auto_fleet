@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { prefetchRoute } from '../../utils/routePrefetch';
 import {
   LayoutGrid,
   Truck,
@@ -225,6 +226,8 @@ export default function Sidebar({
               key={item.id}
               type="button"
               onClick={() => handleNavClick(item.path)}
+              onMouseEnter={() => prefetchRoute(item.path)}
+              onFocus={() => prefetchRoute(item.path)}
               className={`h-[41px] flex items-center gap-3 px-2.5 max-md:px-0 max-md:justify-center rounded-[7px] text-[12px] transition-all cursor-pointer text-left w-full ${
                 isActive
                   ? 'bg-[#24212f] text-[#e9e2ff] shadow-[inset_2px_0_#b69cff] font-medium'
@@ -335,6 +338,8 @@ export default function Sidebar({
               key={item.id}
               type="button"
               onClick={() => handleNavClick(item.path)}
+              onMouseEnter={() => prefetchRoute(item.path)}
+              onFocus={() => prefetchRoute(item.path)}
               className={`h-[41px] flex items-center gap-3 px-2.5 max-md:px-0 max-md:justify-center rounded-[7px] text-[12px] transition-all cursor-pointer text-left w-full ${
                 isActive
                   ? 'bg-[#24212f] text-[#e9e2ff] shadow-[inset_2px_0_#b69cff] font-medium'

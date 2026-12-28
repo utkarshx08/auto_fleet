@@ -69,8 +69,13 @@ function isMapTileRequest(url) {
 }
 
 function isImmutableStaticAsset(url) {
+  const isSameOriginAsset =
+    url.origin === self.location.origin &&
+    (url.pathname.startsWith('/assets/') ||
+      /\.(?:svg|png|jpg|jpeg|webp|woff2|ico)$/i.test(url.pathname));
+
   return (
-    (url.origin === self.location.origin && url.pathname.startsWith('/assets/')) ||
+    isSameOriginAsset ||
     url.hostname === 'fonts.googleapis.com' ||
     url.hostname === 'fonts.gstatic.com'
   );

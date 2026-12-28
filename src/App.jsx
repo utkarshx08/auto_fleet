@@ -27,6 +27,7 @@ const AuditLogs = lazy(() => import('./pages/AuditLogs'));
 
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { prefetchCoreRoutes } from './utils/routePrefetch';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 
 import Toast from './components/common/Toast';
@@ -83,6 +84,10 @@ function AppContent() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [navigate]);
+
+  useEffect(() => {
+    prefetchCoreRoutes();
+  }, []);
 
   // CRUD Operations on Vehicles
   const handleAddVehicle = (newVeh) => {
