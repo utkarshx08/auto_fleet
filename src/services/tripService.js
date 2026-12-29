@@ -79,6 +79,106 @@ export const persistTrips = (trips) => {
   return storageService.setItem(STORAGE_KEY, trips);
 };
 
+function mapTripToDb(t) {
+  const expensesList = Array.isArray(t.expenses) ? t.expenses : [];
+  const totalExp = expensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  return {
+    id: t.id,
+    trip_number: t.id,
+    title: t.tripName || t.title || `Trip ${t.id}`,
+    vehicle_id: t.assignedVehicleId || null,
+    vehicle_plate: t.assignedVehiclePlate || t.assignedVehicleId || 'UNASSIGNED',
+    driver_id: t.assignedDriverId || null,
+    driver_name: t.assignedDriverName || t.customerName || 'Unassigned',
+    status: t.status || 'Scheduled',
+    priority: t.priority || 'Normal',
+    origin_name: t.pickupLocation || 'Origin',
+    origin_lat: t.pickupCoords?.lat ?? null,
+    origin_lng: t.pickupCoords?.lng ?? null,
+    destination_name: t.destinationLocation || 'Destination',
+    destination_lat: t.destinationCoords?.lat ?? null,
+    destination_lng: t.destinationCoords?.lng ?? null,
+    scheduled_start: t.scheduledDeparture || new Date().toISOString(),
+    scheduled_end: t.scheduledArrival || new Date().toISOString(),
+    actual_start: t.actualDeparture || null,
+    actual_end: t.actualArrival || null,
+    estimated_distance_km: Number(t.estimatedDistanceKm ?? 0),
+    actual_distance_km: Number(t.actualDistanceKm ?? 0),
+    cargo_description: t.cargoDescription || null,
+    cargo_weight_kg: Number(t.cargoWeightKg ?? 0),
+    total_expense: totalExp,
+    notes: t.notes || null,
+    stops: t.stops || [],
+    expenses: expensesList,
+    status_history: t.statusHistory || [],
+    updated_at: t.updatedAt || new Date().toISOString(),
+  };
+}
+
+function mapTripFromDb(row) {
+  return {
+    id: row.id,
+    tripName: row.title,
+    customerName: row.driver_name || 'Client',
+    pickupLocation: row.origin_name,
+    pickupCoords: row.origin_lat != null ? { lat: Number(row.origin_lat), lng: Number(row.origin_lng) } : null,
+    destinationLocation: row.destination_name,
+    destinationCoords: row.destination_lat != null ? { lat: Number(row.destination_lat), lng: Number(row.destination_lng) } : null,
+    scheduledDeparture: row.scheduled_start,
+    scheduledArrival: row.scheduled_end,
+    actualDeparture: row.actual_start,
+    actualArrival: row.actual_end,
+    assignedVehicleId: row.vehicle_id || row.vehicle_plate,
+    assignedVehiclePlate: row.vehicle_plate,
+    assignedDriverId: row.driver_id,
+    assignedDriverName: row.driver_name,
+    status: row.status || 'Scheduled',
+    priority: row.priority || 'Normal',
+    estimatedDistanceKm: Number(row.estimated_distance_km ?? 0),
+    actualDistanceKm: Number(row.actual_distance_km ?? 0),
+    cargoDescription: row.cargo_description || '',
+    cargoWeightKg: Number(row.cargo_weight_kg ?? 0),
+    notes: row.notes || '',
+    stops: Array.isArray(row.stops) ? row.stops : [],
+    expenses: Array.isArray(row.expenses) ? row.expenses : [],
+    statusHistory: Array.isArray(row.status_history) ? row.status_history : [],
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function syncTripToSupabase(trip) {
+  if (!isSupabaseConfigured() || !supabase || !trip?.id) return;
+  try {
+    const { error } = await supabase
+      .from('trips')
+      .upsert(mapTripToDb(trip), { onConflict: 'id' });
+    if (error) {
+      console.warn('[tripService] Supabase sync warning:', error.message);
+    }
+  } catch (e) {
+    console.warn('[tripService] Supabase sync failed:', e.message);
+  }
+}
+
+export async function fetchTripsFromDb() {
+  if (!isSupabaseConfigured() || !supabase) return null;
+  const { data, error } = await supabase
+    .from('trips')
+    .select('*')
+    .order('scheduled_start', { ascending: false });
+  if (error) {
+    console.warn('[tripService] Supabase fetch warning:', error.message);
+    return null;
+  }
+  if (Array.isArray(data) && data.length > 0) {
+    const mapped = data.map(mapTripFromDb);
+    persistTrips(mapped);
+    return mapped;
+  }
+  return null;
+}
+
 /**
  * Retrieves a single trip by ID with its nested stops, expenses, and history
  */
@@ -313,6 +413,7 @@ export const saveTrip = (tripData, actor = 'Dispatch Operator') => {
 
     trips[existingIndex] = updatedTrip;
     persistTrips(trips);
+    syncTripToSupabase(updatedTrip);
     return updatedTrip;
   } else {
     // Creating new trip
@@ -358,6 +459,7 @@ export const saveTrip = (tripData, actor = 'Dispatch Operator') => {
 
     trips.unshift(newTrip);
     persistTrips(trips);
+    syncTripToSupabase(newTrip);
     return newTrip;
   }
 };
@@ -416,29 +518,7 @@ export const updateTripStatus = (tripId, targetStatus, notes = '', actor = 'Flee
 
   trips[tripIndex] = updatedTrip;
   persistTrips(trips);
-
-  // Sync status to database if Supabase is configured
-  if (isSupabaseConfigured() && supabase) {
-    try {
-      supabase
-        .from('trips')
-        .upsert(
-          {
-            id: updatedTrip.id,
-            status: updatedTrip.status,
-            actual_departure: updatedTrip.actualDeparture,
-            actual_arrival: updatedTrip.actualArrival,
-            actual_distance_km: updatedTrip.actualDistanceKm,
-            updated_at: updatedTrip.updatedAt
-          },
-          { onConflict: 'id' }
-        )
-        .then(() => {})
-        .catch((e) => console.warn('[tripService] Supabase sync warning:', e));
-    } catch (e) {
-      // offline fallback
-    }
-  }
+  syncTripToSupabase(updatedTrip);
 
   return updatedTrip;
 };
@@ -477,29 +557,7 @@ export const updateTripStopStatus = (tripId, stopId, newStatus, notes = '') => {
 
   trips[tripIndex] = updatedTrip;
   persistTrips(trips);
-
-  // Sync status to database if Supabase is configured
-  if (isSupabaseConfigured() && supabase) {
-    try {
-      supabase
-        .from('trips')
-        .upsert(
-          {
-            id: updatedTrip.id,
-            status: updatedTrip.status,
-            actual_departure: updatedTrip.actualDeparture,
-            actual_arrival: updatedTrip.actualArrival,
-            actual_distance_km: updatedTrip.actualDistanceKm,
-            updated_at: updatedTrip.updatedAt
-          },
-          { onConflict: 'id' }
-        )
-        .then(() => {})
-        .catch((e) => console.warn('[tripService] Supabase sync warning:', e));
-    } catch (e) {
-      // offline fallback
-    }
-  }
+  syncTripToSupabase(updatedTrip);
 
   return updatedTrip;
 };
@@ -514,6 +572,9 @@ export const deleteTrip = (tripId) => {
     throw new Error(`Trip with ID ${tripId} not found.`);
   }
   persistTrips(filtered);
+  if (isSupabaseConfigured() && supabase) {
+    supabase.from('trips').delete().eq('id', tripId).then(() => {}).catch(() => {});
+  }
   return true;
 };
 
@@ -551,6 +612,7 @@ export const addTripExpense = (tripId, expenseData) => {
 
   trips[tripIndex] = updatedTrip;
   persistTrips(trips);
+  syncTripToSupabase(updatedTrip);
   return { updatedTrip, newExpense };
 };
 
@@ -575,6 +637,7 @@ export const deleteTripExpense = (tripId, expenseId) => {
 
   trips[tripIndex] = updatedTrip;
   persistTrips(trips);
+  syncTripToSupabase(updatedTrip);
   return updatedTrip;
 };
 

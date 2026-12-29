@@ -31,6 +31,7 @@ import CreateTripModal from '../components/trips/CreateTripModal';
 import TripReportModal from '../components/trips/TripReportModal';
 import {
   getTrips,
+  fetchTripsFromDb,
   getTripMetrics,
   generateTripAlerts,
   deleteTrip,
@@ -67,20 +68,30 @@ export default function Trips({
 
   // Load Trips (respecting assigned-only scope for Drivers)
   useEffect(() => {
-    const loaded = getTrips();
-    if (tripScope === 'assigned') {
-      const driverKey = profile?.driverId || 'drv-4';
-      const driverName = (profile?.fullName || '').toLowerCase();
-      setTrips(
-        loaded.filter(
+    const applyScope = (list) => {
+      if (tripScope === 'assigned') {
+        const driverKey = profile?.driverId || 'drv-4';
+        const driverName = (profile?.fullName || '').toLowerCase();
+        return list.filter(
           (t) =>
             t.assignedDriverId === driverKey ||
             (driverName && (t.assignedDriverId || '').toLowerCase() === driverName)
-        )
-      );
-    } else {
-      setTrips(loaded);
-    }
+        );
+      }
+      return list;
+    };
+
+    setTrips(applyScope(getTrips()));
+
+    let active = true;
+    fetchTripsFromDb().then((dbTrips) => {
+      if (active && dbTrips) {
+        setTrips(applyScope(dbTrips));
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [refreshKey, tripScope, profile?.driverId, profile?.fullName]);
 
   const handleOpenCreate = () => {
