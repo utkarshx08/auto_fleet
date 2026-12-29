@@ -97,7 +97,7 @@ Install the following before running the project:
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/utkarshx08/AUTRAIL.git
+git clone https://github.com/utkarshx08/auto_fleet.git
 ```
 
 Replace `YOUR_USERNAME/AUTRAIL` with the actual GitHub repository URL.
