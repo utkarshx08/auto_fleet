@@ -24,8 +24,10 @@ export default function Login({ onLoginSuccess }) {
   const [resetLoading, setResetLoading] = useState(false);
   const [resetSuccess, setResetSuccess] = useState('');
 
-  // Destination after login
-  const from = location.state?.from?.pathname || '/overview';
+  // Destination after login (preserve query string for /oauth/consent?authorization_id=...)
+  const from = location.state?.from
+    ? `${location.state.from.pathname || '/overview'}${location.state.from.search || ''}`
+    : '/overview';
 
   // If already authenticated and not loading, redirect to dashboard
   React.useEffect(() => {

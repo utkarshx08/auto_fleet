@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Button from '../components/common/Button';
 import PermissionGate from '../components/auth/PermissionGate';
 import MaintenanceKPIGrid from '../components/maintenance/MaintenanceKPIGrid';
@@ -27,6 +27,12 @@ import {
   persistRecords
 } from '../services/maintenanceStorageService';
 import {
+  fetchMaintenanceFromDb,
+  upsertScheduleInDb,
+  deleteScheduleInDb,
+  createMaintenanceRecordInDb
+} from '../services/fleetDbService';
+import {
   calculateMaintenanceKPIs,
   generateMaintenanceAlerts,
   calculateNextOdometer,
@@ -42,9 +48,32 @@ export default function Maintenance({
   // Navigation Sub-tabs: 'dashboard' | 'schedules' | 'history' | 'calendar'
   const [activeTab, setActiveTab] = useState('dashboard');
 
-  // Operational State — loaded from persistent storage
+  // Operational State — loaded from Supabase (with local fallback if offline)
   const [schedules, setSchedules] = useState(() => getSchedules());
   const [records, setRecords] = useState(() => getRecords());
+  const [dbFeedback, setDbFeedback] = useState({ type: '', text: '' });
+
+  useEffect(() => {
+    let active = true;
+    fetchMaintenanceFromDb()
+      .then(({ schedules: dbSched, records: dbRec }) => {
+        if (!active) return;
+        if (dbSched.length > 0) {
+          setSchedules(dbSched);
+          persistSchedules(dbSched);
+        }
+        if (dbRec.length > 0) {
+          setRecords(dbRec);
+          persistRecords(dbRec);
+        }
+      })
+      .catch((err) => {
+        console.warn('[Maintenance] Supabase fetch unavailable:', err.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Modals state
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
@@ -73,15 +102,28 @@ export default function Maintenance({
   const displayAlerts = automatedAlerts.length > 0 ? automatedAlerts : parentAlerts;
 
   // Handlers
-  const handleSaveSchedule = (scheduleData) => {
-    setSchedules((prev) => {
-      const updated = editingSchedule
-        ? prev.map((s) => (s.id === scheduleData.id ? scheduleData : s))
-        : [scheduleData, ...prev];
-      persistSchedules(updated);
-      return updated;
-    });
+  const handleSaveSchedule = async (scheduleData) => {
+    const prevSnapshot = schedules;
+    const isEdit = Boolean(editingSchedule);
+    const optimistic = isEdit
+      ? schedules.map((s) => (s.id === scheduleData.id ? scheduleData : s))
+      : [scheduleData, ...schedules];
+    setSchedules(optimistic);
     setEditingSchedule(null);
+
+    try {
+      const saved = await upsertScheduleInDb(scheduleData);
+      setSchedules((prev) => {
+        const synced = prev.map((s) => (s.id === scheduleData.id ? saved : s));
+        persistSchedules(synced);
+        return synced;
+      });
+      setDbFeedback({ type: 'success', text: `Maintenance schedule saved to Supabase.` });
+    } catch (err) {
+      setSchedules(prevSnapshot);
+      setDbFeedback({ type: 'error', text: `Failed to save schedule: ${err.message}` });
+    }
+    setTimeout(() => setDbFeedback({ type: '', text: '' }), 3500);
   };
 
   const handleOpenEdit = (schedule) => {
@@ -94,13 +136,21 @@ export default function Maintenance({
     setIsDeleteModalOpen(true);
   };
 
-  const handleConfirmDelete = (scheduleId) => {
-    setSchedules((prev) => {
-      const updated = prev.filter((s) => s.id !== scheduleId);
-      persistSchedules(updated);
-      return updated;
-    });
+  const handleConfirmDelete = async (scheduleId) => {
+    const prevSnapshot = schedules;
+    const updated = schedules.filter((s) => s.id !== scheduleId);
+    setSchedules(updated);
     setDeletingSchedule(null);
+
+    try {
+      await deleteScheduleInDb(scheduleId);
+      persistSchedules(updated);
+      setDbFeedback({ type: 'success', text: `Maintenance schedule deleted from Supabase.` });
+    } catch (err) {
+      setSchedules(prevSnapshot);
+      setDbFeedback({ type: 'error', text: `Failed to delete schedule: ${err.message}` });
+    }
+    setTimeout(() => setDbFeedback({ type: '', text: '' }), 3500);
   };
 
   const handleOpenComplete = (schedule) => {
@@ -108,43 +158,89 @@ export default function Maintenance({
     setIsCompleteModalOpen(true);
   };
 
-  const handleConfirmCompletion = (completedRecord, originalSchedule) => {
-    // 1. Add record to maintenance history
-    setRecords((prev) => {
-      const updated = [completedRecord, ...prev];
-      persistRecords(updated);
-      return updated;
-    });
+  const handleConfirmCompletion = async (completedRecord, originalSchedule) => {
+    const prevRecords = records;
+    const prevSchedules = schedules;
 
-    // 2. Automatically advance the schedule to next interval
-    setSchedules((prev) => {
-      const updated = prev.map((sch) => {
-        if (sch.id === originalSchedule.id) {
-          const nextOdo = calculateNextOdometer(
-            completedRecord.odometerReading,
-            sch.intervalKm
-          );
-          const nextDate = calculateNextDate(
-            completedRecord.serviceDate,
-            sch.intervalDays
-          );
-          return {
-            ...sch,
-            lastServiceDate: completedRecord.serviceDate,
-            lastServiceOdometer: completedRecord.odometerReading,
-            nextServiceOdometer: nextOdo,
-            nextServiceDate: nextDate,
-            status: 'Active'
-          };
-        }
-        return sch;
-      });
-      persistSchedules(updated);
-      return updated;
-    });
+    const nextOdo = calculateNextOdometer(
+      completedRecord.odometerReading,
+      originalSchedule.intervalKm
+    );
+    const nextDate = calculateNextDate(
+      completedRecord.serviceDate,
+      originalSchedule.intervalDays
+    );
+    const updatedSchedule = {
+      ...originalSchedule,
+      lastServiceDate: completedRecord.serviceDate,
+      lastServiceOdometer: completedRecord.odometerReading,
+      nextServiceOdometer: nextOdo,
+      nextServiceDate: nextDate,
+      status: 'Completed',
+      isCompleted: true,
+    };
 
-    if (onScheduleService) onScheduleService(completedRecord);
+    setRecords((prev) => [completedRecord, ...prev]);
+    setSchedules((prev) => prev.map((s) => (s.id === originalSchedule.id ? updatedSchedule : s)));
     setCompletingSchedule(null);
+
+    try {
+      const [savedRec, savedSch] = await Promise.all([
+        createMaintenanceRecordInDb({
+          ...completedRecord,
+          scheduleId: originalSchedule.id,
+          odometerAtService: completedRecord.odometerReading,
+          cost: completedRecord.serviceCost,
+          serviceCenter: completedRecord.serviceProvider,
+        }),
+        upsertScheduleInDb(updatedSchedule),
+      ]);
+      setRecords((prev) => {
+        const synced = prev.map((r) => (r.id === completedRecord.id ? savedRec : r));
+        persistRecords(synced);
+        return synced;
+      });
+      setSchedules((prev) => {
+        const synced = prev.map((s) => (s.id === originalSchedule.id ? savedSch : s));
+        persistSchedules(synced);
+        return synced;
+      });
+      setDbFeedback({ type: 'success', text: `Service completed and persisted to Supabase.` });
+      if (onScheduleService) onScheduleService(savedRec);
+    } catch (err) {
+      setRecords(prevRecords);
+      setSchedules(prevSchedules);
+      setDbFeedback({ type: 'error', text: `Failed to save completion: ${err.message}` });
+    }
+    setTimeout(() => setDbFeedback({ type: '', text: '' }), 3500);
+  };
+
+  const handleToggleScheduleComplete = async (schedule) => {
+    const prevSnapshot = schedules;
+    const nextCompleted = !Boolean(schedule.isCompleted);
+    const updatedSchedule = {
+      ...schedule,
+      isCompleted: nextCompleted,
+      status: nextCompleted ? 'Completed' : 'Pending',
+    };
+    setSchedules((prev) => prev.map((s) => (s.id === schedule.id ? updatedSchedule : s)));
+
+    try {
+      const saved = await upsertScheduleInDb(updatedSchedule);
+      setSchedules((prev) => {
+        const synced = prev.map((s) => (s.id === schedule.id ? saved : s));
+        persistSchedules(synced);
+        return synced;
+      });
+      setDbFeedback({
+        type: 'success',
+        text: `${schedule.maintenanceType} marked as ${nextCompleted ? 'Completed' : 'Pending'} in Supabase.`,
+      });
+    } catch (err) {
+      setSchedules(prevSnapshot);
+      setDbFeedback({ type: 'error', text: `Failed to update status: ${err.message}` });
+    }
+    setTimeout(() => setDbFeedback({ type: '', text: '' }), 3000);
   };
 
   const handleExportCSV = () => {
@@ -174,6 +270,17 @@ export default function Maintenance({
   return (
     <div className="space-y-5">
       {/* Page Header */}
+      {dbFeedback.text && (
+        <div
+          className={`px-3.5 py-2.5 rounded-lg text-xs border ${
+            dbFeedback.type === 'error'
+              ? 'bg-red-950/40 border-red-800/60 text-red-300'
+              : 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
+          }`}
+        >
+          {dbFeedback.text}
+        </div>
+      )}
       <div className="flex items-end justify-between py-2 max-md:flex-col max-md:items-start max-md:gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -345,6 +452,7 @@ export default function Maintenance({
             onEditSchedule={handleOpenEdit}
             onDeleteSchedule={handleOpenDelete}
             onCompleteSchedule={handleOpenComplete}
+            onToggleComplete={handleToggleScheduleComplete}
           />
         </div>
       )}
@@ -362,6 +470,7 @@ export default function Maintenance({
             onEditSchedule={handleOpenEdit}
             onDeleteSchedule={handleOpenDelete}
             onCompleteSchedule={handleOpenComplete}
+            onToggleComplete={handleToggleScheduleComplete}
           />
         </div>
       )}
