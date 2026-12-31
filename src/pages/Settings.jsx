@@ -1,20 +1,89 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Button from '../components/common/Button';
-import { Settings as SettingsIcon, Save, Bell, Shield, User, Globe, Key } from 'lucide-react';
+import { Settings as SettingsIcon, Save, Bell, Shield, User, Globe, Key, AlertCircle } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { fetchUserSettingsFromDb, saveUserSettingsInDb } from '../services/fleetDbService';
 
 export default function Settings({ onSaveSettings }) {
+  const { user, profile } = useAuth();
   const [workspaceName, setWorkspaceName] = useState('Northstar Logistics');
   const [distanceUnit, setDistanceUnit] = useState('km');
   const [currency, setCurrency] = useState('USD');
   const [emailAlerts, setEmailAlerts] = useState(true);
   const [smsCriticalAlerts, setSmsCriticalAlerts] = useState(true);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    fetchUserSettingsFromDb(user.id)
+      .then((saved) => {
+        if (!active || !saved) return;
+        setWorkspaceName(saved.workspaceName);
+        setDistanceUnit(saved.distanceUnit);
+        setCurrency(saved.currency);
+        setEmailAlerts(saved.emailAlerts);
+        setSmsCriticalAlerts(saved.smsCriticalAlerts);
+      })
+      .catch((err) => {
+        console.warn('[Settings] Could not load Supabase user_settings:', err.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
+  const persistSettings = async (nextValues) => {
+    setErrorMsg('');
+    setSaving(true);
+    try {
+      await saveUserSettingsInDb(user?.id, nextValues);
+      setSavedSuccess(true);
+      if (onSaveSettings) onSaveSettings(nextValues);
+      setTimeout(() => setSavedSuccess(false), 2500);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to save settings to Supabase.');
+      throw err;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setSavedSuccess(true);
-    if (onSaveSettings) onSaveSettings();
-    setTimeout(() => setSavedSuccess(false), 2500);
+    try {
+      await persistSettings({
+        workspaceName,
+        distanceUnit,
+        currency,
+        emailAlerts,
+        smsCriticalAlerts,
+      });
+    } catch {
+      // Error surfaced via errorMsg
+    }
+  };
+
+  const handleToggleCheckbox = async (field, nextVal) => {
+    const prevVal = field === 'emailAlerts' ? emailAlerts : smsCriticalAlerts;
+    if (field === 'emailAlerts') setEmailAlerts(nextVal);
+    else setSmsCriticalAlerts(nextVal);
+
+    try {
+      await persistSettings({
+        workspaceName,
+        distanceUnit,
+        currency,
+        emailAlerts: field === 'emailAlerts' ? nextVal : emailAlerts,
+        smsCriticalAlerts: field === 'smsCriticalAlerts' ? nextVal : smsCriticalAlerts,
+      });
+    } catch {
+      // Rollback UI checkbox on DB failure
+      if (field === 'emailAlerts') setEmailAlerts(prevVal);
+      else setSmsCriticalAlerts(prevVal);
+    }
   };
 
   return (
@@ -113,7 +182,8 @@ export default function Settings({ onSaveSettings }) {
               <input
                 type="checkbox"
                 checked={emailAlerts}
-                onChange={(e) => setEmailAlerts(e.target.checked)}
+                disabled={saving}
+                onChange={(e) => handleToggleCheckbox('emailAlerts', e.target.checked)}
                 className="accent-[#b49aff] w-4 h-4"
               />
             </label>
@@ -126,11 +196,18 @@ export default function Settings({ onSaveSettings }) {
               <input
                 type="checkbox"
                 checked={smsCriticalAlerts}
-                onChange={(e) => setSmsCriticalAlerts(e.target.checked)}
+                disabled={saving}
+                onChange={(e) => handleToggleCheckbox('smsCriticalAlerts', e.target.checked)}
                 className="accent-[#b49aff] w-4 h-4"
               />
             </label>
           </div>
+          {errorMsg && (
+            <div className="mt-3 p-2.5 rounded-lg bg-red-950/40 border border-red-800/50 text-red-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
         </div>
 
         {/* Account Profile Card */}

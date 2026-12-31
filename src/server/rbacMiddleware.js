@@ -19,6 +19,7 @@ import {
   getCacheBackend,
   getCacheStats
 } from './redisCache.js';
+import { verifySupabaseOAuthJwt, isOAuthScopePermitted } from './oauthJwtVerifier.js';
 
 const SERVER_SECRET = process.env.AUTRAIL_SESSION_SECRET || 'autrail-rbac-server-secret-key-v1';
 
@@ -131,25 +132,50 @@ function readJsonBody(req) {
   });
 }
 
-function authenticateRequest(req) {
+async function authenticateRequest(req) {
   const auth = req.headers['authorization'] || '';
   if (!auth.startsWith('Bearer ')) return null;
   const token = auth.slice(7).trim();
+
+  // 1. Check AUTRAIL HMAC session token
   const decoded = verifyServerToken(token);
-  if (!decoded) return null;
-  const user = serverUsers.get(decoded.uid);
-  if (!user || user.isActive === false) return null;
-  return user;
+  if (decoded) {
+    const user = serverUsers.get(decoded.uid);
+    if (!user || user.isActive === false) return null;
+    return user;
+  }
+
+  // 2. Check Supabase OAuth 2.1 JWT access token via JWKS
+  if (token.split('.').length === 3) {
+    const verified = await verifySupabaseOAuthJwt(token);
+    if (!verified) return null;
+    const matched = Array.from(serverUsers.values()).find(
+      (u) => u.id === verified.sub || (verified.email && u.email.toLowerCase() === verified.email.toLowerCase())
+    );
+    const resolved = matched || {
+      id: verified.sub,
+      email: verified.email || 'oauth-client@autrail.io',
+      fullName: verified.email || 'OAuth Client User',
+      role: 'Viewer',
+      roleSlug: 'viewer',
+      isActive: true,
+    };
+    if (resolved.isActive === false) return null;
+    return { ...resolved, oauthClientId: verified.clientId, oauthScopes: verified.scopes };
+  }
+
+  return null;
 }
 
-function requirePermission(req, res, permissionCode) {
-  const user = authenticateRequest(req);
+async function requirePermission(req, res, permissionCode) {
+  const user = await authenticateRequest(req);
   if (!user) {
     sendJson(res, 401, { success: false, status: 401, error: 'Unauthorized: Valid authentication token required.' });
     return null;
   }
   const { role, permissions } = resolveUserContext(user);
-  if (!role || !permissions[permissionCode]) {
+  const scopeAllowed = !user.oauthClientId || isOAuthScopePermitted(user.oauthScopes, permissionCode);
+  if (!role || !permissions[permissionCode] || !scopeAllowed) {
     logAudit({
       actorId: user.id,
       actorEmail: user.email,
@@ -180,7 +206,7 @@ export function rbacApiPlugin() {
         if (urlPath === '/tracking/location') {
           const apiKey = req.headers['x-telemetry-key'];
           const expectedKey = process.env.VITE_TELEMETRY_API_KEY || 'autrail-telemetry-demo-key-2025';
-          const user = authenticateRequest(req);
+          const user = await authenticateRequest(req);
           if (!user && apiKey !== expectedKey) {
             return sendJson(res, 401, {
               success: false,
@@ -223,7 +249,7 @@ export function rbacApiPlugin() {
 
           // 2. GET /api/rbac/me — Current authenticated user's server-resolved permissions
           if (urlPath === '/rbac/me' && req.method === 'GET') {
-            const user = authenticateRequest(req);
+            const user = await authenticateRequest(req);
             if (!user) return sendJson(res, 401, { success: false, status: 401, error: 'Unauthorized' });
             const cacheKey = `rbac:me:${user.id}`;
             const cached = await getCache(cacheKey);
@@ -236,7 +262,7 @@ export function rbacApiPlugin() {
 
           // 3. GET /api/rbac/roles
           if (urlPath === '/rbac/roles' && req.method === 'GET') {
-            const ctx = requirePermission(req, res, 'permissions.manage');
+            const ctx = await requirePermission(req, res, 'permissions.manage');
             if (!ctx) return;
             const cacheKey = 'rbac:roles';
             const cached = await getCache(cacheKey);
@@ -248,7 +274,7 @@ export function rbacApiPlugin() {
 
           // 4. POST /api/rbac/roles
           if (urlPath === '/rbac/roles' && req.method === 'POST') {
-            const ctx = requirePermission(req, res, 'permissions.manage');
+            const ctx = await requirePermission(req, res, 'permissions.manage');
             if (!ctx) return;
             const body = await readJsonBody(req);
             const name = String(body.name || '').trim();
@@ -267,7 +293,7 @@ export function rbacApiPlugin() {
 
           // 5. PUT /api/rbac/matrix
           if (urlPath === '/rbac/matrix' && req.method === 'PUT') {
-            const ctx = requirePermission(req, res, 'permissions.manage');
+            const ctx = await requirePermission(req, res, 'permissions.manage');
             if (!ctx) return;
             const body = await readJsonBody(req);
             if (!body.matrix || typeof body.matrix !== 'object') {
@@ -292,7 +318,7 @@ export function rbacApiPlugin() {
 
           // 6. GET /api/users
           if (urlPath === '/users' && req.method === 'GET') {
-            const ctx = requirePermission(req, res, 'users.view');
+            const ctx = await requirePermission(req, res, 'users.view');
             if (!ctx) return;
             const cacheKey = 'users:list';
             const cached = await getCache(cacheKey);
@@ -306,7 +332,7 @@ export function rbacApiPlugin() {
           // 7. PATCH /api/users/:id/role
           const roleMatch = urlPath.match(/^\/users\/([^/]+)\/role$/);
           if (roleMatch && req.method === 'PATCH') {
-            const ctx = requirePermission(req, res, 'users.assign_role');
+            const ctx = await requirePermission(req, res, 'users.assign_role');
             if (!ctx) return;
             const targetId = roleMatch[1];
             if (targetId === ctx.user.id) {
@@ -342,7 +368,7 @@ export function rbacApiPlugin() {
           // 8. PATCH /api/users/:id/status
           const statusMatch = urlPath.match(/^\/users\/([^/]+)\/status$/);
           if (statusMatch && req.method === 'PATCH') {
-            const ctx = requirePermission(req, res, 'users.edit');
+            const ctx = await requirePermission(req, res, 'users.edit');
             if (!ctx) return;
             const targetId = statusMatch[1];
             const body = await readJsonBody(req);
@@ -367,7 +393,7 @@ export function rbacApiPlugin() {
 
           // 9. GET /api/trips and GET /api/trips/:id (Record-level ownership enforcement for Drivers)
           if (urlPath === '/trips' && req.method === 'GET') {
-            const ctx = requirePermission(req, res, 'trips.view');
+            const ctx = await requirePermission(req, res, 'trips.view');
             if (!ctx) return;
             const scopeKey = ctx.scope === 'assigned' ? `driver:${ctx.user.driverId}` : 'all';
             const cacheKey = `trips:list:${scopeKey}`;
@@ -383,7 +409,7 @@ export function rbacApiPlugin() {
 
           const tripMatch = urlPath.match(/^\/trips\/([^/]+)$/);
           if (tripMatch && req.method === 'GET') {
-            const ctx = requirePermission(req, res, 'trips.view');
+            const ctx = await requirePermission(req, res, 'trips.view');
             if (!ctx) return;
             const cacheKey = `trips:item:${tripMatch[1]}`;
             let trip = await getCache(cacheKey);
@@ -402,7 +428,7 @@ export function rbacApiPlugin() {
 
           // 10. GET /api/audit-logs
           if (urlPath === '/audit-logs' && req.method === 'GET') {
-            const ctx = requirePermission(req, res, 'audit_logs.view');
+            const ctx = await requirePermission(req, res, 'audit_logs.view');
             if (!ctx) return;
             const cacheKey = 'audit:logs';
             const cached = await getCache(cacheKey);
@@ -414,7 +440,7 @@ export function rbacApiPlugin() {
 
           // 11. GET /api/cache/status — Inspect Redis / fallback cache hit rate
           if (urlPath === '/cache/status' && req.method === 'GET') {
-            const ctx = requirePermission(req, res, 'settings.manage');
+            const ctx = await requirePermission(req, res, 'settings.manage');
             if (!ctx) return;
             return sendJson(res, 200, { success: true, cache: getCacheStats() });
           }

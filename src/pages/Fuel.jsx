@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Button from '../components/common/Button';
 import PermissionGate from '../components/auth/PermissionGate';
 import FuelKPIGrid from '../components/fuel/FuelKPIGrid';
@@ -21,6 +21,7 @@ import {
 import { initialVehicles, initialDrivers } from '../data/mockData';
 import { getFuelRecords, persistFuelRecords } from '../services/fuelStorageService';
 import { calculateFuelKPIs } from '../services/fuelService';
+import { fetchFuelFromDb, upsertFuelInDb, deleteFuelInDb } from '../services/fleetDbService';
 
 export default function Fuel({
   vehicles = initialVehicles,
@@ -30,8 +31,26 @@ export default function Fuel({
   // Navigation Sub-tabs: 'dashboard' | 'history' | 'analytics'
   const [activeTab, setActiveTab] = useState('dashboard');
 
-  // Operational State — loaded from persistent storage
+  // Operational State — loaded from Supabase (with local fallback if offline)
   const [fuelRecords, setFuelRecords] = useState(() => getFuelRecords());
+  const [dbFeedback, setDbFeedback] = useState({ type: '', text: '' });
+
+  useEffect(() => {
+    let active = true;
+    fetchFuelFromDb()
+      .then((rows) => {
+        if (active && rows.length > 0) {
+          setFuelRecords(rows);
+          persistFuelRecords(rows);
+        }
+      })
+      .catch((err) => {
+        console.warn('[Fuel] Supabase fetch unavailable:', err.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Modals state
   const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
@@ -55,18 +74,28 @@ export default function Fuel({
   }, [fuelRecords]);
 
   // Handlers
-  const handleSavePurchase = (recordData) => {
-    setFuelRecords((prev) => {
-      const updated = editingRecord
-        ? prev.map((r) => (r.id === recordData.id ? recordData : r))
-        : [recordData, ...prev];
-      persistFuelRecords(updated);
-      return updated;
-    });
+  const handleSavePurchase = async (recordData) => {
+    const prevSnapshot = fuelRecords;
+    const optimistic = editingRecord
+      ? fuelRecords.map((r) => (r.id === recordData.id ? recordData : r))
+      : [recordData, ...fuelRecords];
+    setFuelRecords(optimistic);
     setEditingRecord(null);
 
-    // Cross-module hook: update operational expenses if provided
-    if (onAddFuelExpense) onAddFuelExpense(recordData);
+    try {
+      const saved = await upsertFuelInDb(recordData);
+      setFuelRecords((prev) => {
+        const synced = prev.map((r) => (r.id === recordData.id ? saved : r));
+        persistFuelRecords(synced);
+        return synced;
+      });
+      setDbFeedback({ type: 'success', text: 'Fuel record saved to Supabase.' });
+      if (onAddFuelExpense) onAddFuelExpense(saved);
+    } catch (err) {
+      setFuelRecords(prevSnapshot);
+      setDbFeedback({ type: 'error', text: `Failed to save fuel record: ${err.message}` });
+    }
+    setTimeout(() => setDbFeedback({ type: '', text: '' }), 3500);
   };
 
   const handleOpenEdit = (record) => {
@@ -79,25 +108,41 @@ export default function Fuel({
     setIsDeleteModalOpen(true);
   };
 
-  const handleConfirmDelete = (recordId) => {
-    setFuelRecords((prev) => {
-      const updated = prev.filter((r) => r.id !== recordId);
-      persistFuelRecords(updated);
-      return updated;
-    });
+  const handleConfirmDelete = async (recordId) => {
+    const prevSnapshot = fuelRecords;
+    const updated = fuelRecords.filter((r) => r.id !== recordId);
+    setFuelRecords(updated);
     setDeletingRecord(null);
+
+    try {
+      await deleteFuelInDb(recordId);
+      persistFuelRecords(updated);
+      setDbFeedback({ type: 'success', text: 'Fuel record deleted from Supabase.' });
+    } catch (err) {
+      setFuelRecords(prevSnapshot);
+      setDbFeedback({ type: 'error', text: `Failed to delete fuel record: ${err.message}` });
+    }
+    setTimeout(() => setDbFeedback({ type: '', text: '' }), 3500);
   };
 
-  const handleClearAnomaly = (recordId) => {
-    setFuelRecords((prev) => {
-      const updated = prev.map((r) =>
-        r.id === recordId
-          ? { ...r, isAnomaly: false, anomalyReason: 'Verified by fleet manager.' }
-          : r
-      );
-      persistFuelRecords(updated);
-      return updated;
-    });
+  const handleClearAnomaly = async (recordId) => {
+    const target = fuelRecords.find((r) => r.id === recordId);
+    if (!target) return;
+    const prevSnapshot = fuelRecords;
+    const nextRecord = { ...target, isAnomaly: false, anomalyReason: 'Verified by fleet manager.' };
+    setFuelRecords((prev) => prev.map((r) => (r.id === recordId ? nextRecord : r)));
+
+    try {
+      const saved = await upsertFuelInDb(nextRecord);
+      setFuelRecords((prev) => {
+        const synced = prev.map((r) => (r.id === recordId ? saved : r));
+        persistFuelRecords(synced);
+        return synced;
+      });
+    } catch (err) {
+      setFuelRecords(prevSnapshot);
+      setDbFeedback({ type: 'error', text: `Failed to verify fuel record: ${err.message}` });
+    }
   };
 
   const handleExportCSV = () => {
@@ -131,6 +176,17 @@ export default function Fuel({
   return (
     <div className="space-y-5">
       {/* Page Header */}
+      {dbFeedback.text && (
+        <div
+          className={`px-3.5 py-2.5 rounded-lg text-xs border ${
+            dbFeedback.type === 'error'
+              ? 'bg-red-950/40 border-red-800/60 text-red-300'
+              : 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
+          }`}
+        >
+          {dbFeedback.text}
+        </div>
+      )}
       <div className="flex items-end justify-between py-2 max-md:flex-col max-md:items-start max-md:gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">

@@ -24,10 +24,12 @@ import TripExpenseModal from '../components/trips/TripExpenseModal';
 import TripReportModal from '../components/trips/TripReportModal';
 import {
   getTrips,
+  fetchTripsFromDb,
   updateTripStatus,
   updateTripStopStatus,
   calculateTripExpenses
 } from '../services/tripService';
+import { fetchDriversFromDb, fetchVehiclesFromDb } from '../services/fleetDbService';
 import { initialDrivers, initialVehicles } from '../data/mockData';
 import storageService from '../services/storageService';
 import { useAuth } from '../context/AuthContext';
@@ -56,6 +58,8 @@ export default function DriverPortal({ onShowToast }) {
 
   const [dutyStatus, setDutyStatus] = useState('On Duty');
   const [trips, setTrips] = useState([]);
+  const [driversList, setDriversList] = useState(initialDrivers);
+  const [vehiclesList, setVehiclesList] = useState(initialVehicles);
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Modals state
@@ -65,10 +69,26 @@ export default function DriverPortal({ onShowToast }) {
   const [delayReason, setDelayReason] = useState('');
   const [selectedReportTrip, setSelectedReportTrip] = useState(null);
 
-  // Load Trips
+  // Load Trips, Drivers, Vehicles from Supabase
   useEffect(() => {
-    const all = getTrips();
-    setTrips(all);
+    setTrips(getTrips());
+    let active = true;
+    fetchTripsFromDb().then((dbTrips) => {
+      if (active && dbTrips) setTrips(dbTrips);
+    });
+    fetchDriversFromDb()
+      .then((rows) => {
+        if (active && rows.length > 0) setDriversList(rows);
+      })
+      .catch(() => {});
+    fetchVehiclesFromDb()
+      .then((rows) => {
+        if (active && rows.length > 0) setVehiclesList(rows);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [refreshKey]);
 
   // Persist selected driver
@@ -79,17 +99,17 @@ export default function DriverPortal({ onShowToast }) {
 
   // Find Driver & Assigned Vehicle
   const currentDriver = useMemo(() => {
-    return initialDrivers.find((d) => d.id === selectedDriverId) || initialDrivers[0];
-  }, [selectedDriverId]);
+    return driversList.find((d) => d.id === selectedDriverId) || driversList[0];
+  }, [driversList, selectedDriverId]);
 
   const assignedVehicle = useMemo(() => {
-    if (!currentDriver?.vehicleAssigned) return initialVehicles[0];
+    if (!currentDriver?.vehicleAssigned) return vehiclesList[0];
     return (
-      initialVehicles.find(
+      vehiclesList.find(
         (v) => v.id === currentDriver.vehicleAssigned || v.plate === currentDriver.vehicleAssigned
-      ) || initialVehicles[0]
+      ) || vehiclesList[0]
     );
-  }, [currentDriver]);
+  }, [currentDriver, vehiclesList]);
 
   // Filter trips for this driver
   const driverTrips = useMemo(() => {
@@ -179,7 +199,7 @@ export default function DriverPortal({ onShowToast }) {
                 onChange={(e) => handleDriverChange(e.target.value)}
                 className="bg-[#121319] border border-[#2b2e38] text-xs font-bold text-[#f0f0f4] px-2 py-1 rounded-[6px] focus:outline-none focus:border-[#ad91ff] cursor-pointer"
               >
-                {initialDrivers.map((d) => (
+                {driversList.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name} ({d.id})
                   </option>

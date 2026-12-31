@@ -30,6 +30,7 @@ import TripExpenseModal from '../components/trips/TripExpenseModal';
 import TripReportModal from '../components/trips/TripReportModal';
 import {
   getTripById,
+  fetchTripsFromDb,
   updateTripStatus,
   deleteTrip,
   deleteTripExpense,
@@ -73,12 +74,20 @@ export default function TripDetails({
     }
   };
 
-  // Load Trip
+  // Load Trip (with Supabase hydration on direct reload)
   useEffect(() => {
-    if (tripId) {
-      const found = getTripById(tripId);
-      setTrip(found);
-    }
+    if (!tripId) return;
+    setTrip(getTripById(tripId));
+    let active = true;
+    fetchTripsFromDb().then((dbTrips) => {
+      if (active && dbTrips) {
+        const updated = dbTrips.find((t) => t.id === tripId);
+        if (updated) setTrip(updated);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [tripId, refreshKey]);
 
   // Correlate Vehicle & Driver Objects

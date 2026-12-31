@@ -22,7 +22,8 @@ export default function MaintenanceScheduleTable({
   onCreateSchedule,
   onEditSchedule,
   onDeleteSchedule,
-  onCompleteSchedule
+  onCompleteSchedule,
+  onToggleComplete
 }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -159,6 +160,7 @@ export default function MaintenanceScheduleTable({
         <table className="w-full text-left border-collapse text-[11px] whitespace-nowrap font-sans">
           <thead>
             <tr className="border-b border-[#30323b] text-[#747783] font-mono text-[8px] uppercase">
+              <th className="py-2.5 px-3 w-10 text-center">Done</th>
               <th className="py-2.5 px-3">Vehicle</th>
               <th className="py-2.5 px-3">Category</th>
               <th className="py-2.5 px-3">Configured Interval</th>
@@ -172,7 +174,7 @@ export default function MaintenanceScheduleTable({
           <tbody>
             {filteredSchedules.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-[#747783]">
+                <td colSpan={9} className="py-8 text-center text-[#747783]">
                   No maintenance schedules match your criteria.
                 </td>
               </tr>
@@ -180,8 +182,22 @@ export default function MaintenanceScheduleTable({
               filteredSchedules.map((sch) => (
                 <tr
                   key={sch.id}
-                  className="border-b border-[#242633] hover:bg-[#1b1d26] transition-colors last:border-0"
+                  className={`border-b border-[#242633] hover:bg-[#1b1d26] transition-colors last:border-0 ${
+                    sch.isCompleted ? 'opacity-70' : ''
+                  }`}
                 >
+                  {/* Completion Checkbox */}
+                  <td className="py-3 px-3 text-center">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(sch.isCompleted)}
+                      onChange={() => onToggleComplete && onToggleComplete(sch)}
+                      aria-label={`Mark ${sch.maintenanceType} for ${sch.vehicleId} completed`}
+                      title={sch.isCompleted ? 'Mark Pending' : 'Mark Completed'}
+                      className="w-4 h-4 accent-[#b49aff] cursor-pointer rounded"
+                    />
+                  </td>
+
                   {/* Vehicle */}
                   <td className="py-3 px-3">
                     <b className="font-mono text-xs text-[#f0f0f4] block">{sch.vehicleId}</b>

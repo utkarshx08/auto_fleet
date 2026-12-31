@@ -25,7 +25,8 @@ import {
   User,
   ShieldCheck,
   UserCog,
-  ScrollText
+  ScrollText,
+  KeyRound
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -178,6 +179,13 @@ export default function Sidebar({
       label: 'Audit Logs',
       icon: ScrollText,
       allowed: hasPermission('audit_logs.view')
+    },
+    {
+      id: 'admin/oauth-clients',
+      path: '/admin/oauth-clients',
+      label: 'OAuth 2.1 Clients',
+      icon: KeyRound,
+      allowed: hasPermission('settings.manage')
     }
   ].filter((item) => item.allowed);
 

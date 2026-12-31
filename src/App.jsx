@@ -24,6 +24,8 @@ const Profile = lazy(() => import('./pages/Profile'));
 const RoleManagement = lazy(() => import('./pages/RoleManagement'));
 const UserManagement = lazy(() => import('./pages/UserManagement'));
 const AuditLogs = lazy(() => import('./pages/AuditLogs'));
+const OAuthConsent = lazy(() => import('./pages/OAuthConsent'));
+const OAuthClients = lazy(() => import('./pages/OAuthClients'));
 
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -39,6 +41,14 @@ import NotificationsModal from './components/common/NotificationsModal';
 import HelpCenterModal from './components/common/HelpCenterModal';
 import CommandPalette from './components/common/CommandPalette';
 import { initialVehicles, initialAlerts, initialDrivers } from './data/mockData';
+import {
+  fetchVehiclesFromDb,
+  createVehicleInDb,
+  updateVehicleInDb,
+  deleteVehicleInDb,
+  fetchAlertsFromDb,
+  resolveAlertInDb,
+} from './services/fleetDbService';
 
 function AppContent() {
   const navigate = useNavigate();
@@ -89,22 +99,72 @@ function AppContent() {
     prefetchCoreRoutes();
   }, []);
 
-  // CRUD Operations on Vehicles
-  const handleAddVehicle = (newVeh) => {
+  // Load Vehicles & Alerts from Supabase on startup (single source of truth)
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const dbVehicles = await fetchVehiclesFromDb();
+        if (active && dbVehicles.length > 0) {
+          setVehicles(dbVehicles);
+        }
+      } catch (err) {
+        console.warn('[App] Supabase vehicles fetch unavailable:', err.message);
+      }
+
+      try {
+        const dbAlerts = await fetchAlertsFromDb();
+        if (active && dbAlerts.length > 0) {
+          setAlerts(dbAlerts);
+        }
+      } catch (err) {
+        console.warn('[App] Supabase alerts fetch unavailable:', err.message);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // CRUD Operations on Vehicles (Supabase-persisted with rollback on failure)
+  const handleAddVehicle = async (newVeh) => {
+    const prevSnapshot = vehicles;
     setVehicles((prev) => [newVeh, ...prev]);
-    showToast(`Vehicle ${newVeh.plate} successfully registered to fleet.`, 'success');
+    try {
+      const saved = await createVehicleInDb(newVeh);
+      setVehicles((prev) => prev.map((v) => (v.id === newVeh.id ? saved : v)));
+      showToast(`Vehicle ${saved.plate} saved to Supabase.`, 'success');
+    } catch (err) {
+      setVehicles(prevSnapshot);
+      showToast(`Failed to save vehicle: ${err.message}`, 'error');
+    }
   };
 
-  const handleUpdateVehicle = (updatedVeh) => {
+  const handleUpdateVehicle = async (updatedVeh) => {
+    const prevSnapshot = vehicles;
     setVehicles((prev) =>
       prev.map((v) => (v.id === updatedVeh.id ? updatedVeh : v))
     );
-    showToast(`Telemetry updated for vehicle ${updatedVeh.plate}.`, 'success');
+    try {
+      const saved = await updateVehicleInDb(updatedVeh);
+      setVehicles((prev) => prev.map((v) => (v.id === updatedVeh.id ? saved : v)));
+      showToast(`Vehicle ${saved.plate} updated in Supabase.`, 'success');
+    } catch (err) {
+      setVehicles(prevSnapshot);
+      showToast(`Failed to update vehicle: ${err.message}`, 'error');
+    }
   };
 
-  const handleDeleteVehicle = (vehicle) => {
+  const handleDeleteVehicle = async (vehicle) => {
+    const prevSnapshot = vehicles;
     setVehicles((prev) => prev.filter((v) => v.id !== vehicle.id));
-    showToast(`Vehicle ${vehicle.plate} decommissioned from active fleet.`, 'warning');
+    try {
+      await deleteVehicleInDb(vehicle);
+      showToast(`Vehicle ${vehicle.plate} deleted from Supabase.`, 'warning');
+    } catch (err) {
+      setVehicles(prevSnapshot);
+      showToast(`Failed to delete vehicle: ${err.message}`, 'error');
+    }
   };
 
   const handleSelectVehicleOrAlert = (item) => {
@@ -119,14 +179,28 @@ function AppContent() {
     showToast('All notifications marked as read.', 'success');
   };
 
-  const handleClearAlerts = () => {
+  const handleClearAlerts = async () => {
+    const prevSnapshot = alerts;
     setAlerts([]);
-    showToast('All alerts cleared.', 'info');
+    try {
+      await Promise.all(prevSnapshot.map((a) => resolveAlertInDb(a.id)));
+      showToast('All alerts resolved in Supabase.', 'info');
+    } catch (err) {
+      setAlerts(prevSnapshot);
+      showToast(`Failed to clear alerts: ${err.message}`, 'error');
+    }
   };
 
-  const handleResolveAlert = (alert) => {
+  const handleResolveAlert = async (alert) => {
+    const prevSnapshot = alerts;
     setAlerts((prev) => prev.filter((a) => a.id !== alert.id));
-    showToast(`Work order resolved for ${alert.title}.`, 'success');
+    try {
+      await resolveAlertInDb(alert.id);
+      showToast(`Work order resolved for ${alert.title}.`, 'success');
+    } catch (err) {
+      setAlerts(prevSnapshot);
+      showToast(`Failed to resolve alert: ${err.message}`, 'error');
+    }
   };
 
   const handleExportReport = () => {
@@ -174,6 +248,10 @@ function AppContent() {
           <Route
             path="/register"
             element={<Register />}
+          />
+          <Route
+            path="/oauth/consent"
+            element={<OAuthConsent />}
           />
 
           <Route
@@ -390,6 +468,14 @@ function AppContent() {
                     element={
                       <ProtectedRoute requiredPermission="audit_logs.view">
                         <AuditLogs />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/oauth-clients"
+                    element={
+                      <ProtectedRoute requiredPermission="settings.manage">
+                        <OAuthClients />
                       </ProtectedRoute>
                     }
                   />

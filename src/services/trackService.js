@@ -186,6 +186,7 @@ async function syncTrackToSupabase(track) {
       assigned_vehicle_id: track.assignedVehicle || null,
       assigned_driver_name: track.assignedDriver || null,
       status: track.status,
+      is_completed: track.status === 'Completed',
       completed_at: track.completedAt || null,
       completed_by: track.completedBy || null,
       updated_at: track.updatedAt || new Date().toISOString()

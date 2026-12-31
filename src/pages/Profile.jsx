@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/common/Button';
@@ -13,6 +13,8 @@ import {
   Calendar,
   Lock,
   Camera,
+  Upload,
+  Trash2,
   CheckCircle2,
   AlertCircle,
   LogOut,
@@ -46,9 +48,77 @@ export default function Profile() {
 
   // Feedback states
   const [loading, setLoading] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [pwLoading, setPwLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState({ type: '', text: '' });
   const [pwMsg, setPwMsg] = useState({ type: '', text: '' });
+  const fileInputRef = useRef(null);
+
+  const resizeImageToDataUrl = (file, size = 256) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read selected image file.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Unsupported or corrupted image file.'));
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setStatusMsg({ type: 'error', text: 'Please select a valid image file (PNG, JPG, WEBP).' });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setStatusMsg({ type: 'error', text: 'Image must be smaller than 5 MB.' });
+      return;
+    }
+
+    try {
+      setUploadingPhoto(true);
+      setStatusMsg({ type: '', text: '' });
+      const dataUrl = await resizeImageToDataUrl(file, 256);
+      setAvatarUrl(dataUrl);
+      await updateProfile({ avatarUrl: dataUrl });
+      setStatusMsg({ type: 'success', text: 'Profile photo uploaded and saved.' });
+      setTimeout(() => setStatusMsg({ type: '', text: '' }), 3500);
+    } catch (err) {
+      setStatusMsg({ type: 'error', text: err.message || 'Failed to upload profile photo.' });
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    try {
+      setUploadingPhoto(true);
+      setAvatarUrl('');
+      await updateProfile({ avatarUrl: '' });
+      setStatusMsg({ type: 'info', text: 'Custom photo removed. Using initials badge.' });
+      setTimeout(() => setStatusMsg({ type: '', text: '' }), 3000);
+    } catch (err) {
+      setStatusMsg({ type: 'error', text: err.message || 'Failed to remove photo.' });
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
 
   // Sync profile details when loaded
   useEffect(() => {
@@ -56,7 +126,7 @@ export default function Profile() {
       setFullName(profile.fullName || '');
       setPhone(profile.phone || '');
       setCompanyName(profile.companyName || 'Northstar Logistics');
-      setAvatarUrl(profile.avatarUrl || AVATAR_OPTIONS[0]);
+      setAvatarUrl(profile.avatarUrl !== undefined ? profile.avatarUrl : AVATAR_OPTIONS[0]);
     }
   }, [profile]);
 
@@ -65,7 +135,7 @@ export default function Profile() {
       setFullName(profile.fullName || '');
       setPhone(profile.phone || '');
       setCompanyName(profile.companyName || 'Northstar Logistics');
-      setAvatarUrl(profile.avatarUrl || AVATAR_OPTIONS[0]);
+      setAvatarUrl(profile.avatarUrl !== undefined ? profile.avatarUrl : AVATAR_OPTIONS[0]);
     }
     setStatusMsg({ type: 'info', text: 'Changes discarded.' });
     setTimeout(() => setStatusMsg({ type: '', text: '' }), 2500);
@@ -201,16 +271,47 @@ export default function Profile() {
       {/* Main Profile Summary Card */}
       <div className="bg-[#17191f] border border-[#292c35] rounded-xl p-6 shadow-xl relative overflow-hidden">
         <div className="flex items-center gap-5 max-md:flex-col max-md:items-start">
-          {/* Avatar with preset picker */}
+          {/* Avatar with click-to-upload & preset picker */}
           <div className="relative group shrink-0">
-            <img
-              src={avatarUrl || AVATAR_OPTIONS[0]}
-              alt={profile?.fullName || 'Operator'}
-              className="w-20 h-20 rounded-full border-2 border-[#b49aff] object-cover shadow-[0_0_15px_rgba(180,154,255,0.3)]"
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={handlePhotoUpload}
+              className="hidden"
+              aria-label="Upload profile photo"
             />
-            <div className="absolute inset-0 bg-black/60 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-              <Camera className="w-5 h-5 text-[#f0f0f4]" />
-            </div>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadingPhoto}
+              title="Click to upload your photo"
+              className="relative w-20 h-20 rounded-full border-2 border-[#b49aff] overflow-hidden shadow-[0_0_15px_rgba(180,154,255,0.3)] cursor-pointer bg-[#24212f] flex items-center justify-center"
+            >
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={profile?.fullName || 'Operator'}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-xl font-bold text-[#e9dfff]">
+                  {(profile?.fullName || 'OP')
+                    .split(' ')
+                    .filter(Boolean)
+                    .map((n) => n[0])
+                    .join('')
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </span>
+              )}
+              <div className="absolute inset-0 bg-black/60 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center">
+                <Camera className="w-5 h-5 text-[#f0f0f4]" />
+                <span className="text-[9px] font-mono text-[#f0f0f4] mt-0.5">
+                  {uploadingPhoto ? 'SAVING' : 'UPLOAD'}
+                </span>
+              </div>
+            </button>
           </div>
 
           <div className="flex-1 min-w-0">
@@ -244,10 +345,34 @@ export default function Profile() {
           </div>
         </div>
 
-        {/* Avatar Preset Strip */}
-        <div className="mt-4 pt-4 border-t border-[#252730] flex items-center gap-3">
+        {/* Avatar Upload & Preset Strip */}
+        <div className="mt-4 pt-4 border-t border-[#252730] flex flex-wrap items-center gap-3">
           <span className="font-mono text-[9px] text-[#858894] uppercase shrink-0">
-            Change Photo:
+            Profile Photo:
+          </span>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploadingPhoto}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#b49aff] hover:bg-[#c4b3ff] text-[#101116] text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>{uploadingPhoto ? 'Uploading...' : 'Upload Photo'}</span>
+          </button>
+          {avatarUrl && (
+            <button
+              type="button"
+              onClick={handleRemovePhoto}
+              disabled={uploadingPhoto}
+              title="Remove custom photo and show initials"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#20222a] hover:bg-[#2a2d38] border border-[#2b2e38] text-[#aeb0ba] hover:text-red-400 text-[11px] font-medium transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-3 h-3" />
+              <span>Remove</span>
+            </button>
+          )}
+          <span className="text-[10px] text-[#70737f] font-mono hidden sm:inline">
+            or preset:
           </span>
           <div className="flex items-center gap-2">
             {AVATAR_OPTIONS.map((preset, idx) => (

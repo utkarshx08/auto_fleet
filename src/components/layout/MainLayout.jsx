@@ -37,6 +37,7 @@ export default function MainLayout({
     if (pathname.startsWith('/users')) return 'User Management';
     if (pathname.startsWith('/rbac')) return 'Roles & Permissions';
     if (pathname.startsWith('/audit-logs')) return 'Audit Logs';
+    if (pathname.startsWith('/admin/oauth-clients')) return 'OAuth 2.1 Clients';
     if (pathname.startsWith('/unauthorized')) return 'Access Denied';
     return 'Overview';
   };

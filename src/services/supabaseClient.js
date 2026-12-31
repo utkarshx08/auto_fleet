@@ -31,9 +31,15 @@ export const getSupabaseStatus = () => {
   };
 };
 
-// Initialize Supabase Client with graceful fallback
+// Initialize Supabase Client with PKCE OAuth 2.1 support and graceful fallback
 export const supabase = isSupabaseConfigured()
   ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        flowType: 'pkce',
+        detectSessionInUrl: true,
+        persistSession: true,
+        autoRefreshToken: true,
+      },
       realtime: {
         params: {
           eventsPerSecond: 10
@@ -41,5 +47,7 @@ export const supabase = isSupabaseConfigured()
       }
     })
   : null;
+
+export const getSupabaseProjectUrl = () => supabaseUrl;
 
 

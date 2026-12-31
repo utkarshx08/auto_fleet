@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Shield,
   ShieldAlert,
@@ -28,6 +28,12 @@ import {
   acknowledgeGeofenceAlert,
   resolveGeofenceAlert
 } from '../services/geofenceService';
+import {
+  fetchGeofencingFromDb,
+  upsertGeofenceInDb,
+  deleteGeofenceInDb,
+  updateGeofenceEventInDb
+} from '../services/fleetDbService';
 
 export default function Geofencing({ onShowToast }) {
   const [activeTab, setActiveTab] = useState('radar'); // 'radar', 'zones', 'alerts'
@@ -45,49 +51,95 @@ export default function Geofencing({ onShowToast }) {
   // Live vehicles transponder feed
   const { telemetryList, liveSimulationActive, isDemoMode } = useRealtimeTracking();
 
-  const handleCreateOrUpdate = (zoneData) => {
-    if (editingGeofence) {
-      const updated = updateGeofenceZone(editingGeofence.id, zoneData);
-      setGeofences(getGeofenceZones());
-      if (onShowToast) onShowToast(`Geofence ${updated.name} updated successfully.`, 'success');
-    } else {
-      const created = createGeofenceZone(zoneData);
-      setGeofences(getGeofenceZones());
-      if (onShowToast) onShowToast(`Geofence ${created.name} registered to radar system.`, 'success');
+  useEffect(() => {
+    let active = true;
+    fetchGeofencingFromDb()
+      .then(({ zones, events }) => {
+        if (!active) return;
+        if (zones.length > 0) setGeofences(zones);
+        if (events.length > 0) setAlerts(events);
+      })
+      .catch((err) => {
+        console.warn('[Geofencing] Supabase fetch unavailable:', err.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleCreateOrUpdate = async (zoneData) => {
+    const prevSnapshot = geofences;
+    try {
+      const target = editingGeofence ? { ...editingGeofence, ...zoneData } : zoneData;
+      const saved = await upsertGeofenceInDb(target);
+      setGeofences((prev) =>
+        editingGeofence ? prev.map((g) => (g.id === saved.id ? saved : g)) : [saved, ...prev]
+      );
+      if (onShowToast) onShowToast(`Geofence ${saved.name} saved to Supabase.`, 'success');
+    } catch (err) {
+      setGeofences(prevSnapshot);
+      if (onShowToast) onShowToast(`Failed to save geofence: ${err.message}`, 'error');
     }
     setEditingGeofence(null);
   };
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     const target = geofences.find((g) => g.id === id);
-    if (target) {
+    if (!target) return;
+    const prevSnapshot = geofences;
+    setGeofences((prev) => prev.filter((g) => g.id !== id));
+    try {
+      await deleteGeofenceInDb(id);
       deleteGeofenceZone(id);
-      setGeofences(getGeofenceZones());
-      if (onShowToast) onShowToast(`Geofence perimeter ${target.name} decommissioned.`, 'warning');
+      if (onShowToast) onShowToast(`Geofence ${target.name} deleted from Supabase.`, 'warning');
+    } catch (err) {
+      setGeofences(prevSnapshot);
+      if (onShowToast) onShowToast(`Failed to delete geofence: ${err.message}`, 'error');
     }
   };
 
-  const handleToggleStatus = (id) => {
-    const toggled = toggleGeofenceStatus(id);
-    setGeofences(getGeofenceZones());
-    if (onShowToast) {
-      onShowToast(
-        `Zone ${toggled.name} is now ${toggled.isActive ? 'ACTIVE' : 'PAUSED'}.`,
-        'info'
-      );
+  const handleToggleStatus = async (id) => {
+    const target = geofences.find((g) => g.id === id);
+    if (!target) return;
+    const prevSnapshot = geofences;
+    const nextZone = { ...target, isActive: !target.isActive };
+    setGeofences((prev) => prev.map((g) => (g.id === id ? nextZone : g)));
+    try {
+      const saved = await upsertGeofenceInDb(nextZone);
+      setGeofences((prev) => prev.map((g) => (g.id === id ? saved : g)));
+      if (onShowToast) {
+        onShowToast(`Zone ${saved.name} is now ${saved.isActive ? 'ACTIVE' : 'PAUSED'}.`, 'info');
+      }
+    } catch (err) {
+      setGeofences(prevSnapshot);
+      if (onShowToast) onShowToast(`Failed to toggle zone: ${err.message}`, 'error');
     }
   };
 
-  const handleAcknowledgeAlert = (alertId) => {
-    acknowledgeGeofenceAlert(alertId);
-    setAlerts(getGeofenceAlerts());
-    if (onShowToast) onShowToast('Breach alert acknowledged by flight controller.', 'info');
+  const handleAcknowledgeAlert = async (alertId) => {
+    const prevSnapshot = alerts;
+    setAlerts((prev) => prev.map((a) => (a.id === alertId ? { ...a, isAcknowledged: true } : a)));
+    try {
+      await updateGeofenceEventInDb(alertId, { isAcknowledged: true });
+      acknowledgeGeofenceAlert(alertId);
+      if (onShowToast) onShowToast('Breach alert acknowledged and saved.', 'info');
+    } catch (err) {
+      setAlerts(prevSnapshot);
+      if (onShowToast) onShowToast(`Failed to acknowledge alert: ${err.message}`, 'error');
+    }
   };
 
-  const handleResolveAlert = (alertId) => {
-    resolveGeofenceAlert(alertId);
-    setAlerts(getGeofenceAlerts());
-    if (onShowToast) onShowToast('Breach record marked as resolved.', 'success');
+  const handleResolveAlert = async (alertId) => {
+    const prevSnapshot = alerts;
+    setAlerts((prev) => prev.map((a) => (a.id === alertId ? { ...a, isResolved: true } : a)));
+    try {
+      await updateGeofenceEventInDb(alertId, { isResolved: true });
+      resolveGeofenceAlert(alertId);
+      if (onShowToast) onShowToast('Breach record resolved in Supabase.', 'success');
+    } catch (err) {
+      setAlerts(prevSnapshot);
+      if (onShowToast) onShowToast(`Failed to resolve alert: ${err.message}`, 'error');
+    }
   };
 
   const handleFocusGeofence = (zone) => {

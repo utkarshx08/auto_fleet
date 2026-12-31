@@ -1,9 +1,15 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import SearchBar from '../components/common/SearchBar';
 import Button from '../components/common/Button';
 import AddDriverModal from '../components/drivers/AddDriverModal';
 import PermissionGate from '../components/auth/PermissionGate';
 import { usePermission } from '../hooks/usePermission';
+import {
+  fetchDriversFromDb,
+  createDriverInDb,
+  updateDriverStatusInDb,
+  fetchVehiclesFromDb
+} from '../services/fleetDbService';
 import {
   Users,
   Plus,
@@ -24,25 +30,64 @@ export default function Drivers({
   onViewDriver
 }) {
   const [drivers, setDrivers] = useState(initialDrivers);
+  const [vehiclesList, setVehiclesList] = useState(initialVehicles);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [isAddDriverOpen, setIsAddDriverOpen] = useState(false);
+  const [dbFeedback, setDbFeedback] = useState({ type: '', text: '' });
   const canEditDrivers = usePermission('drivers.edit');
 
-  const handleAddNewDriver = (newDriver) => {
+  useEffect(() => {
+    let active = true;
+    fetchDriversFromDb()
+      .then((rows) => {
+        if (active && rows.length > 0) setDrivers(rows);
+      })
+      .catch((err) => {
+        console.warn('[Drivers] Supabase fetch unavailable:', err.message);
+      });
+    fetchVehiclesFromDb()
+      .then((rows) => {
+        if (active && rows.length > 0) setVehiclesList(rows);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleAddNewDriver = async (newDriver) => {
+    const prevSnapshot = drivers;
     setDrivers((prev) => [newDriver, ...prev]);
+    try {
+      const saved = await createDriverInDb(newDriver);
+      setDrivers((prev) => prev.map((d) => (d.id === newDriver.id ? saved : d)));
+      setDbFeedback({ type: 'success', text: `Driver ${saved.name} saved to Supabase.` });
+    } catch (err) {
+      setDrivers(prevSnapshot);
+      setDbFeedback({ type: 'error', text: `Failed to save driver: ${err.message}` });
+    }
+    setTimeout(() => setDbFeedback({ type: '', text: '' }), 3500);
   };
 
-  const handleToggleDuty = (driverId) => {
+  const handleToggleDuty = async (driverId) => {
+    const target = drivers.find((d) => d.id === driverId);
+    if (!target) return;
+    const nextStatus = target.status === 'On Duty' ? 'Available' : 'On Duty';
+    const prevSnapshot = drivers;
+
     setDrivers((prev) =>
-      prev.map((d) => {
-        if (d.id === driverId) {
-          const nextStatus = d.status === 'On Duty' ? 'Available' : 'On Duty';
-          return { ...d, status: nextStatus };
-        }
-        return d;
-      })
+      prev.map((d) => (d.id === driverId ? { ...d, status: nextStatus } : d))
     );
+    try {
+      const saved = await updateDriverStatusInDb(target, nextStatus);
+      setDrivers((prev) => prev.map((d) => (d.id === driverId ? saved : d)));
+      setDbFeedback({ type: 'success', text: `${saved.name} status saved: ${saved.status}.` });
+    } catch (err) {
+      setDrivers(prevSnapshot);
+      setDbFeedback({ type: 'error', text: `Failed to update status: ${err.message}` });
+    }
+    setTimeout(() => setDbFeedback({ type: '', text: '' }), 3000);
   };
 
   const filteredDrivers = useMemo(() => {
@@ -85,6 +130,17 @@ export default function Drivers({
       </div>
 
       {/* Summary Stat Cards */}
+      {dbFeedback.text && (
+        <div
+          className={`px-3.5 py-2.5 rounded-lg text-xs border ${
+            dbFeedback.type === 'error'
+              ? 'bg-red-950/40 border-red-800/60 text-red-300'
+              : 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
+          }`}
+        >
+          {dbFeedback.text}
+        </div>
+      )}
       <div className="grid grid-cols-4 max-md:grid-cols-2 gap-3">
         <div className="bg-[#17191f] border border-[#292c35] p-3.5 rounded-[9px]">
           <span className="font-mono text-[9px] text-[#858894] uppercase">Total Operators</span>
@@ -233,7 +289,7 @@ export default function Drivers({
         isOpen={isAddDriverOpen}
         onClose={() => setIsAddDriverOpen(false)}
         onAddDriver={handleAddNewDriver}
-        availableVehicles={initialVehicles}
+        availableVehicles={vehiclesList}
       />
     </div>
   );
